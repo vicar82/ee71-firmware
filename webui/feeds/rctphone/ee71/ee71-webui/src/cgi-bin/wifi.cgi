@@ -336,7 +336,10 @@ restart)
 
     sleepget)
         E=0; S=01:00; EN=07:00
-        [ -f /jrd-resource/wifisleep.conf ] && . /jrd-resource/wifisleep.conf
+        if [ -f /jrd-resource/wifisleep.conf ]; then
+            . /jrd-resource/wifisleep.conf
+            E="${ENABLED:-$E}"; EN="${END:-$EN}"
+        fi
         jq -n --argjson e "$E" --arg s "$S" --arg en "$EN" \
             '{ok:true,enabled:$e,start:$s,end:$en}'
         ;;
