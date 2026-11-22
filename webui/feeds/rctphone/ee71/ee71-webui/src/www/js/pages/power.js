@@ -1,12 +1,13 @@
 ;(function() {
     'use strict';
     var $ = App.$, $$ = App.$$, icon = App.icon, escHtml = App.escHtml;
+    var t = function(k) { return (window.I18n && I18n.t(k)) || k; };
     var _timer = null;
 
     // Простейший SVG-график истории тока (без uPlot — точек мало, ось времени
     // нелинейная после перезагрузки, честнее рисовать сами).
     function renderGraph(points) {
-        if (!points || points.length < 2) return '<p class="text-muted">История появится через несколько минут работы логгера (cron раз в минуту).</p>';
+        if (!points || points.length < 2) return '<p class="text-muted">' + t('power.hist-wait') + '</p>';
         var w = 640, h = 140, pad = 8;
         var mas = points.map(function(p) { return p[1]; });
         var max = Math.max.apply(null, mas.concat([50]));
@@ -39,28 +40,67 @@
             set('#power-mv', (s.mv / 1000).toFixed(3) + ' V');
             set('#power-mw', s.mw + ' mW');
             set('#power-cap', (s.cap || '—') + '%');
-            set('#power-status', s.on_battery ? 'Батарея' : (s.status || 'USB'));
+            set('#power-status', s.on_battery ? t('power.battery') : (s.status || 'USB'));
             var badge = $('#power-src');
             if (badge) badge.className = 'badge ' + (s.on_battery ? 'badge-warn' : 'badge-ok');
         }).catch(function() {});
     }
 
+    function loadCharger() {
+        return API.cgiGet('charger.cgi', { action: 'get' }).then(function(c) {
+            var e;
+            e = $('#chg-limit'); if (e) e.value = c.limit_ma;
+            e = $('#chg-poll'); if (e) e.value = c.poll_s;
+            e = $('#chg-keep'); if (e) e.checked = !!c.keep;
+        }).catch(function() {});
+    }
+
+    function saveCharger() {
+        var msg = $('#chg-msg');
+        if (msg) msg.textContent = t('common.loading');
+        API.cgiPost('charger.cgi', {
+            action: 'set',
+            limit_ma: parseInt(($('#chg-limit') || {}).value || '500', 10),
+            poll_s: parseInt(($('#chg-poll') || {}).value || '10', 10),
+            keep: ($('#chg-keep') && $('#chg-keep').checked) ? 1 : 0
+        }).then(function(r) {
+            if (msg) msg.textContent = r.ok ? t('power.chg-saved') : ('Error: ' + (r.error || '?'));
+            loadCharger();
+        }).catch(function(e) {
+            if (msg) msg.textContent = 'Error: ' + (e.message || e);
+        });
+    }
+
     function renderPower(container) {
         container.innerHTML =
-            '<h2>Питание</h2>' +
+            '<h2>' + t('nav.power') + '</h2>' +
             '<div class="card"><div class="stat-grid">' +
-            '<div class="stat-row"><span class="label">Источник</span><span class="value" id="power-src"><span id="power-status">—</span></span></div>' +
-            '<div class="stat-row"><span class="label">Ток</span><span class="value text-mono" id="power-ma">—</span></div>' +
-            '<div class="stat-row"><span class="label">Напряжение</span><span class="value text-mono" id="power-mv">—</span></div>' +
-            '<div class="stat-row"><span class="label">Мощность</span><span class="value text-mono" id="power-mw">—</span></div>' +
-            '<div class="stat-row"><span class="label">Заряд</span><span class="value text-mono" id="power-cap">—</span></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.source') + '</span><span class="value" id="power-src"><span id="power-status">—</span></span></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.current') + '</span><span class="value text-mono" id="power-ma">—</span></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.voltage') + '</span><span class="value text-mono" id="power-mv">—</span></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.power') + '</span><span class="value text-mono" id="power-mw">—</span></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.charge') + '</span><span class="value text-mono" id="power-cap">—</span></div>' +
             '</div>' +
-            '<p class="text-small text-muted" style="margin-top:8px">Для замера разряда вытащи USB-кабель: «Ток» покажет потребление от батареи. Логгер пишет раз в минуту (12 ч истории).</p>' +
+            '<p class="text-small text-muted" style="margin-top:8px">' + t('power.hint') + '</p>' +
             '</div>' +
-            '<div class="card"><h3>История тока (12 ч)</h3><div id="power-graph">…</div></div>';
+            '<div class="card"><h3>' + t('power.hist') + '</h3><div id="power-graph">…</div></div>' +
+            '<div class="card"><h3>' + t('power.charger') + '</h3>' +
+            '<div class="stat-row"><span class="label">' + t('power.chg-limit') + '</span>' +
+            '<input type="number" id="chg-limit" min="100" max="3200" step="100" style="width:120px"></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.chg-poll') + '</span>' +
+            '<input type="number" id="chg-poll" min="5" max="600" step="5" style="width:120px"></div>' +
+            '<div class="switch-row"><span class="switch-row-label">' + t('power.chg-keep') + '</span>' +
+            '<label class="switch"><input type="checkbox" id="chg-keep"><span class="slider"></span></label></div>' +
+            '<p class="text-small text-muted">' + t('power.chg-note') + '</p>' +
+            '<div class="form-actions"><button id="chg-save">' + t('common.save') + '</button>' +
+            '<span id="chg-msg" class="text-small" style="margin-left:10px"></span></div>' +
+            '</div>';
 
         loadSnap();
         loadHist();
+        loadCharger();
+        var sv = $('#chg-save');
+        if (sv) sv.addEventListener('click', saveCharger);
         if (_timer) clearInterval(_timer);
         _timer = setInterval(function() {
             if (!$('#power-ma')) { clearInterval(_timer); _timer = null; return; }

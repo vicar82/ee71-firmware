@@ -21,7 +21,7 @@
             'nav.apn': 'APN', 'nav.at-terminal': 'AT Terminal', 'nav.mobile-settings': 'Settings',
             'nav.sms': 'SMS', 'nav.ussd': 'USSD', 'nav.bands': 'Bands', 'nav.wifi': 'WiFi',
             'nav.lan': 'LAN', 'nav.firewall': 'Firewall', 'nav.upnp': 'UPnP', 'nav.ttl-fix': 'TTL Fix',
-            'nav.vpn': 'VPN', 'nav.power': 'Power', 'nav.diagnostics': 'Diagnostics', 'nav.speedtest': 'Speed Test',
+            'nav.power': 'Power', 'nav.diagnostics': 'Diagnostics', 'nav.speedtest': 'Speed Test',
             'nav.settings': 'Settings', 'nav.ssh': 'SSH', 'nav.backup': 'Backup', 'nav.about': 'About',
 
             'login.title': 'Sign in', 'login.password': 'Password', 'login.submit': 'Sign in',
@@ -55,7 +55,19 @@
             'bands.appliedLive': 'Applied immediately.',
             'bands.needReboot': 'The modem rejected a live change (it is registered). The mask is stored — power-cycle to apply it.',
             'bands.coldboot': 'To apply:\n1. Power off the router.\n2. Remove the battery for 30 seconds.\n3. Re-insert the battery and power on.\nThe mask applies during boot.',
-            'bands.rebooting': 'Rebooting… wait a minute and refresh the page.'
+            'bands.rebooting': 'Rebooting… wait a minute and refresh the page.',
+
+            'power.source': 'Source', 'power.current': 'Current', 'power.voltage': 'Voltage',
+            'power.power': 'Power', 'power.charge': 'Charge', 'power.battery': 'Battery',
+            'power.hint': 'Unplug USB to measure battery draw. Logger writes every minute (12 h).',
+            'power.hist': 'Current history (12 h)',
+            'power.hist-wait': 'History appears after a few minutes of logger work.',
+            'power.charger': 'Charging',
+            'power.chg-limit': 'Input current limit, mA (100–3200)',
+            'power.chg-poll': 'Recheck interval, s',
+            'power.chg-keep': 'Keep charging (no permanent top-up at 100%)',
+            'power.chg-note': 'Raise above 500 mA only on a charger that can supply it. Without a battery Wi-Fi may need 1500 mA.',
+            'power.chg-saved': 'Saved. Charger daemon restarting…'
         },
         ru: {
             'nav.status': 'СТАТУС', 'nav.mobile': 'СОТОВАЯ СЕТЬ', 'nav.network': 'СЕТЬ', 'nav.system': 'СИСТЕМА',
@@ -63,7 +75,7 @@
             'nav.apn': 'APN', 'nav.at-terminal': 'AT-терминал', 'nav.mobile-settings': 'Настройки',
             'nav.sms': 'SMS', 'nav.ussd': 'USSD', 'nav.bands': 'Диапазоны', 'nav.wifi': 'WiFi',
             'nav.lan': 'LAN', 'nav.firewall': 'Файрвол', 'nav.upnp': 'UPnP', 'nav.ttl-fix': 'TTL-фикс',
-            'nav.vpn': 'VPN', 'nav.diagnostics': 'Диагностика', 'nav.power': 'Питание', 'nav.speedtest': 'Тест скорости',
+            'nav.diagnostics': 'Диагностика', 'nav.power': 'Питание', 'nav.speedtest': 'Тест скорости',
             'nav.settings': 'Настройки', 'nav.ssh': 'SSH', 'nav.backup': 'Бэкап', 'nav.about': 'О программе',
 
             'login.title': 'Вход', 'login.password': 'Пароль', 'login.submit': 'Войти',
@@ -97,7 +109,19 @@
             'bands.appliedLive': 'Применено сразу.',
             'bands.needReboot': 'Модем отклонил смену «на лету» (зарегистрирован). Маска сохранена — применится при перезапуске.',
             'bands.coldboot': 'Для применения:\n1. Выключи роутер.\n2. Вытащи батарею на 30 секунд.\n3. Вставь батарею и включи роутер.\nМаска применится при загрузке.',
-            'bands.rebooting': 'Перезагрузка… подождите минуту и обновите страницу.'
+            'bands.rebooting': 'Перезагрузка… подождите минуту и обновите страницу.',
+
+            'power.source': 'Источник', 'power.current': 'Ток', 'power.voltage': 'Напряжение',
+            'power.power': 'Мощность', 'power.charge': 'Заряд', 'power.battery': 'Батарея',
+            'power.hint': 'Вытащи USB-кабель для замера разряда батареи. Логгер пишет раз в минуту (12 ч).',
+            'power.hist': 'История тока (12 ч)',
+            'power.hist-wait': 'История появится через несколько минут работы логгера.',
+            'power.charger': 'Зарядка',
+            'power.chg-limit': 'Лимит тока, мА (100–3200)',
+            'power.chg-poll': 'Интервал контроля, с',
+            'power.chg-keep': 'Поддерживать заряд (без постоянного дотягивания)',
+            'power.chg-note': 'Поднимать выше 500 мА безопасно только на мощной зарядке. Без батареи Wi-Fi может требовать 1500 мА.',
+            'power.chg-saved': 'Сохранено. Демон зарядки перезапускается…'
         }
     };
 

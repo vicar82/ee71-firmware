@@ -23,7 +23,6 @@ import './pages/ttl-fix.js';
 import './pages/sms.js';
 import './pages/ussd.js';
 import './pages/bands.js';
-import './pages/vpn.js';
 import './pages/diagnostics.js';
 import './pages/speedtest.js';
 import './pages/settings.js';
