@@ -156,22 +156,36 @@ esac
 case "$ACTION" in
 
 status)
-    # Return hostapd process status + DB settings summary
+    # Band summary. qcmap_wifi_ctl assumes "wlan0 is always 2.4 GHz and
+    # 5 GHz is the guest AP" and reports conf_2g from that model. Devices
+    # whose primary AP runs on 5 GHz (WlanMode=AP, hostapd hw_mode=a) then
+    # get a phantom "2.4 GHz on" that does not match the radio, and the UI
+    # traps the user. Recompute both flags from the actual hostapd configs:
+    # conf_2g = primary AP on 2.4, conf_5g = any 5 GHz AP up (primary or guest).
+    W1RUN=false
+    ps w 2>/dev/null | grep 'hostapd.*hostapd-wlan1' | grep -qv grep && W1RUN=true
+    HW0=$(sed -n 's/^hw_mode=\(.*\)/\1/p' /etc/hostapd.conf 2>/dev/null | head -1)
+    CONF2G=false; CONF5G=false
+    [ "$HW0" = "g" ] && CONF2G=true
+    { [ "$HW0" = "a" ] || [ "$W1RUN" = "true" ]; } && CONF5G=true
     if [ -x "$WIFI_CTL" ]; then
         # Buffer the output: emitting it straight through would risk a
         # partial object followed by an error object on the same stream.
         OUTPUT=$(run_timeout "$WIFI_STATUS_TIMEOUT" "$WIFI_CTL" status 2>/dev/null)
         if [ -n "$OUTPUT" ]; then
-            printf '%s\n' "$OUTPUT"
+            printf '%s' "$OUTPUT" | jq -c \
+                --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
+                '. + {conf_2g:$c2g, conf_5g:$c5g}' 2>/dev/null \
+                || printf '%s\n' "$OUTPUT"
         else
             json_err "qcmap_wifi_ctl status gave no answer within ${WIFI_STATUS_TIMEOUT}s"
         fi
     else
-        W0=false; W1=false
+        W0=false
         ps w 2>/dev/null | grep 'hostapd.*hostapd\.conf' | grep -qv grep && W0=true
-        ps w 2>/dev/null | grep 'hostapd.*hostapd-wlan1' | grep -qv grep && W1=true
-        jq -n --argjson wlan0 "$W0" --argjson wlan1 "$W1" \
-            '{"wlan0":$wlan0,"wlan1":$wlan1}'
+        jq -n --argjson wlan0 "$W0" --argjson wlan1 "$W1RUN" \
+            --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
+            '{"wlan0":$wlan0,"wlan1":$wlan1,"conf_2g":$c2g,"conf_5g":$c5g}'
     fi
     ;;
 
