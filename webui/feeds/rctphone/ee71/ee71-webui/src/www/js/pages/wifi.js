@@ -301,7 +301,9 @@
     // a real degree of freedom: want2g is accepted for call-site symmetry but
     // ignored, and the 2.4 GHz switch guards the off case itself.
     function _modeFromToggles(want2g, want5g) {
-        return want5g ? 'dual' : '2g';
+        if (want2g && want5g) return 'dual';
+        if (want5g) return '5g';
+        return '2g';
     }
 
     // Build full WiFi params — firmware resets omitted fields to empty.
@@ -413,15 +415,17 @@
         //               guest.ApStatus=1 (5G on wlan1 via AP2G_guest/AP5G_guest)
         // In 2g mode:   AP2G.ApStatus=1, AP5G.ApStatus=0, guest.ApStatus=0
         //
-        // There is deliberately no '5g' branch any more. It set AP5G.ApStatus=1
-        // — the band-switch that moves wlan0 to 5 GHz — which on this always-AP-AP
-        // device stacks a second 5 GHz AP on the one radio. AP5G.ApStatus stays 0
-        // on every path, so that body can no longer be constructed at all; an
-        // unexpected _currentMode now falls into the safe 2.4 GHz case.
-        if (_currentMode === 'dual') {
-            ap2g.ApStatus = 1;
-            ap5g.ApStatus = 0;
+        // Modes: '2g' (primary AP on 2.4), '5g' (primary AP on 5), 'dual'
+        // (primary 2.4 + guest 5 on wlan1). Verified live on the EE71: with the
+        // guest section off (ApStatus=0), AP5G.ApStatus=1 makes core_app move
+        // wlan0 itself to 5 GHz (hw_mode=a) — it does NOT stack a second 5 GHz
+        // AP. The old "no 5g branch" rule guarded against AP5G=1 *with* the
+        // guest enabled (5+5 on one radio), which qcmap_wifi_ctl still refuses.
+        if (_currentMode === '5g') {
+            ap2g.ApStatus = 0;
+            ap5g.ApStatus = 1;
         } else {
+            // 'dual' and '2g' both keep the primary AP on 2.4 GHz; dual adds the guest.
             ap2g.ApStatus = 1;
             ap5g.ApStatus = 0;
         }
@@ -541,17 +545,10 @@
             var want2g = this.checked;
             var cur = _wifiState(_wifiSettings || {}, state);
             var cur5g = cur.configured5g;
-            // 2.4 GHz is wlan0 — the primary AP core_app owns and QCMAP
-            // brings up at boot. Switching it off is not representable here:
-            // with 5 GHz also off it leaves no WiFi at all, and with 5 GHz on
-            // it would mean the 5GAPStatus band-switch stacked on the guest AP
-            // already using 5 GHz (two 5 GHz APs, one radio), which wifi.cgi
-            // now refuses. Fail honestly in the UI instead of sending a
-            // request the CGI will reject.
-            if (!want2g) {
-                _toast(cur5g
-                    ? '2.4 GHz cannot be switched off while 5 GHz is on'
-                    : 'Cannot disable both bands', true);
+            // Guard only the "both bands off" corner; turning 2.4 GHz off while
+            // 5 GHz is on is the valid '5g' mode (primary AP moves to 5 GHz).
+            if (!want2g && !cur5g) {
+                _toast('Cannot disable both bands', true);
                 this.checked = true;
                 return;
             }

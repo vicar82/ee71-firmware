@@ -79,6 +79,7 @@ apply_mode_ap_status() {
     case "$_mode" in
         dual) _s2g=1; _s5g=null; _sguest=1 ;;
         2g)   _s2g=1; _s5g=null; _sguest=0 ;;
+        5g)   _s2g=0; _s5g=1;   _sguest=0 ;;
         *)    printf '%s' "$_body"; return 0 ;;
     esac
     printf '%s' "$_body" | jq -c \
@@ -229,17 +230,16 @@ apply)
 
     # Validate mode field (if present).
     #
-    # 5g is rejected, not accepted-and-ignored. It means "5GAPStatus=1"
-    # (core_app switches wlan0 itself to 5 GHz) while the device is in
-    # AP-AP with wlan1 already on 5 GHz — two 5 GHz APs on one QCA6174
-    # radio, which does 2.4+5 but not 5+5. One of the two hostapd then
-    # fails to come up and QCMAP can take the whole WLAN down with it.
-    # A mode that cannot work should fail at the edge, loudly, rather
-    # than downstream in the driver.
+    # 2g / 5g / dual are all supported. Verified live on the EE71: '5g'
+    # (AP2G.ApStatus=0, AP5G.ApStatus=1, guest off) makes core_app move the
+    # primary AP (wlan0) itself to 5 GHz (hw_mode=a) — a single 5 GHz AP, not
+    # two. The dangerous combination — AP5G.ApStatus=1 together with the guest
+    # AP enabled (5+5 on one QCA6174 radio) — is still refused by
+    # qcmap_wifi_ctl, so it cannot be constructed from any of these modes.
     MODE=$(normalize_mode)
     if [ -n "$MODE" ]; then
         case "$MODE" in
-            2g|dual) ;;
+            2g|5g|dual) ;;
             5g)
                 echo '{"error":"mode 5g is not supported: it would put two 5 GHz APs on one radio. The device is always dual-band (AP-AP); use dual, or 2g to switch 5 GHz off."}'
                 exit 0
