@@ -531,9 +531,9 @@ var App = (function() {
 
     var NAV_GROUPS = [
         { label: 'STATUS',   icon: 'ic-dashboard', items: ['dashboard', 'clients', 'power'] },
-        { label: 'MOBILE',   icon: 'ic-mobile',    items: ['connection', 'sms', 'ussd', 'mobile-settings', 'bands'] },
+        { label: 'MOBILE',   icon: 'ic-mobile',    items: ['connection', 'apn', 'sms', 'ussd', 'mobile-settings', 'bands'] },
         { label: 'NETWORK',  icon: 'ic-wifi',      items: ['wifi', 'lan', 'firewall', 'upnp', 'ttl-fix'] },
-        { label: 'SYSTEM',   icon: 'ic-settings',  items: ['diagnostics', 'speedtest', 'settings', 'ssh', 'backup', 'about'] },
+        { label: 'SYSTEM',   icon: 'ic-settings',  items: ['diagnostics', 'speedtest', 'at-terminal', 'settings', 'ssh', 'backup', 'about'] },
     ];
 
     var _navItemMap = {};
