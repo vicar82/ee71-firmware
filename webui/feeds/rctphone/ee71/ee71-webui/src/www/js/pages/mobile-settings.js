@@ -114,19 +114,19 @@
         });
     }
 
-    // NetworkMode enum, from the EE-specific override the stock SPA applies to
-    // this device (build.formatted.js:32211 —  the same block that sets
-    // titleName = "4GEE WiFi Mini"). The generic table is
-    // [0 auto, 1 2G, 2 3G, 3 4G]; on the EE71 the stock override cuts it to
-    // [auto, 4G-only], hiding 2G/3G — that is a UI limitation, not a firmware
-    // lock: the API (SetNetworkSettings/NetworkMode) accepts the full enum,
-    // and 3G gives the device a real CS domain (USSD works there; on LTE the
-    // modem reports CS with LAC FFFE and CUSD fails with "no network service").
+    // NetworkMode enum: the generic table is [0 auto, 1 2G, 2 3G, 3 4G]. The
+    // stock EE UI override exposes only [auto, 4G] — and that turns out to be
+    // honest, not lazy: the vendor API rejects 2/3 with 040701 ("Invalid
+    // network mode"), the allowed list comes from the modem (operator/mcfg
+    // config), and that config reasserts system selection over any QMI write
+    // (verified: runtime mode/band writes accepted but ignored; cold boot with
+    // written mode — ignored; offline CFUN dance with an empty LTE band pref —
+    // reasserted, modem camps LTE again). So 3G cannot be forced while LTE is
+    // present; in auto the modem falls to 3G by itself when LTE is absent.
+    // USSD therefore only works where there is no LTE coverage.
     var NETWORK_MODES = [
         ['0', 'Auto'],
-        ['3', '4G only (LTE)'],
-        ['2', '3G only (WCDMA)'],
-        ['1', '2G only (GSM)']
+        ['3', '4G only (LTE)']
     ];
     var NETWORK_MODE_VALUES = NETWORK_MODES.map(function(m) { return m[0]; });
 
