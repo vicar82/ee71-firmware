@@ -67,7 +67,14 @@
             'power.chg-poll': 'Recheck interval, s',
             'power.chg-keep': 'Keep charging (no permanent top-up at 100%)',
             'power.chg-note': 'Raise above 500 mA only on a charger that can supply it. Without a battery Wi-Fi may need 1500 mA.',
-            'power.chg-saved': 'Saved. Charger daemon restarting…'
+            'power.chg-saved': 'Saved. Charger daemon restarting…',
+            'power.cl-title': 'Battery charge limit',
+            'power.cl-en': 'Hold battery within the window (slower wear)',
+            'power.cl-hi': 'Upper limit, % (charging stops)',
+            'power.cl-lo': 'Lower limit, % (charging resumes)',
+            'power.cl-note': 'On external power the battery stays between the limits — slower ageing, and always some charge for going out. Applies immediately.',
+            'power.cl-saved': 'Saved. Applies immediately.',
+            'power.cl-off': 'charging OFF'
         },
         ru: {
             'nav.status': 'СТАТУС', 'nav.mobile': 'СОТОВАЯ СЕТЬ', 'nav.network': 'СЕТЬ', 'nav.system': 'СИСТЕМА',
@@ -121,7 +128,14 @@
             'power.chg-poll': 'Интервал контроля, с',
             'power.chg-keep': 'Поддерживать заряд (без постоянного дотягивания)',
             'power.chg-note': 'Поднимать выше 500 мА безопасно только на мощной зарядке. Без батареи Wi-Fi может требовать 1500 мА.',
-            'power.chg-saved': 'Сохранено. Демон зарядки перезапускается…'
+            'power.chg-saved': 'Сохранено. Демон зарядки перезапускается…',
+            'power.cl-title': 'Лимит заряда батареи',
+            'power.cl-en': 'Держать батарею в окне (медленный износ)',
+            'power.cl-hi': 'Верхний порог, % (зарядка стоп)',
+            'power.cl-lo': 'Нижний порог, % (зарядка старт)',
+            'power.cl-note': 'На внешнем питании батарея держится в окне — износ минимальный, и всегда есть заряд для выхода. Применяется сразу.',
+            'power.cl-saved': 'Сохранено. Применяется сразу.',
+            'power.cl-off': 'зарядка выключена'
         }
     };
 

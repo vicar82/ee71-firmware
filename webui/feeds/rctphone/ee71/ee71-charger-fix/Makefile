@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ee71-charger-fix
-PKG_VERSION:=1.0.0
-PKG_RELEASE:=9
+PKG_VERSION:=1.1.0
+PKG_RELEASE:=10
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -89,6 +89,14 @@ define Package/ee71-charger-fix/description
   vendor driver reprograms the register on the next USB attach. The register is
   deliberately not restored on stop: putting 1500 mA back would re-create the
   fault on purpose.
+
+  v1.1 adds a battery charge limiter: while on external power it holds the
+  battery inside a configurable window (default 70..80%) by toggling the
+  driver's disable_charging flag, so a permanently plugged-in router no longer
+  sits at 100% SOC. The window and on/off switch live in the web UI
+  (Settings -> Power) and in /jrd-resource/charge_limit.conf. The limiter and
+  this package's allow_charging coexist: inside the window the flag belongs to
+  the limiter and is not cleared. Config keys: ENABLED, HI, LO.
 endef
 
 define Build/Compile
@@ -97,6 +105,8 @@ endef
 define Package/ee71-charger-fix/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/charger_limit $(1)/etc/init.d/charger_limit
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./files/charge-limit.sh $(1)/usr/bin/charge-limit.sh
 	$(INSTALL_DIR) $(1)/etc/default
 	$(INSTALL_DATA) ./files/charger_limit.default $(1)/etc/default/charger_limit
 	$(INSTALL_DIR) $(1)/etc/rc5.d
@@ -112,6 +122,14 @@ define Package/ee71-charger-fix/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 /etc/init.d/charger_limit start || true
+# charge-limit: default config on the persistent partition + cron
+if [ ! -f /jrd-resource/charge_limit.conf ]; then
+    printf 'ENABLED=1\nHI=80\nLO=70\n' > /jrd-resource/charge_limit.conf
+fi
+crontab -l 2>/dev/null | grep -v charge-limit.sh > /tmp/cl.crontab
+echo '* * * * * /usr/bin/charge-limit.sh' >> /tmp/cl.crontab
+crontab /tmp/cl.crontab
+/usr/bin/charge-limit.sh || true
 exit 0
 endef
 
@@ -119,6 +137,7 @@ define Package/ee71-charger-fix/prerm
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 [ -x /etc/init.d/charger_limit ] && /etc/init.d/charger_limit stop || true
+crontab -l 2>/dev/null | grep -v charge-limit.sh > /tmp/cl.crontab && crontab /tmp/cl.crontab
 exit 0
 endef
 

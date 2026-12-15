@@ -71,6 +71,33 @@
         });
     }
 
+    function loadCl() {
+        return API.cgiGet('power.cgi', { action: 'clget' }).then(function(c) {
+            var e;
+            e = $('#cl-en'); if (e) e.checked = !!c.enabled;
+            e = $('#cl-hi'); if (e) e.value = c.hi;
+            e = $('#cl-lo'); if (e) e.value = c.lo;
+            e = $('#cl-state');
+            if (e) e.textContent = c.cap + '% · ' + c.status + (c.ch_off ? ' · ' + t('power.cl-off') : '');
+        }).catch(function() {});
+    }
+
+    function saveCl() {
+        var msg = $('#cl-msg');
+        if (msg) msg.textContent = t('common.loading');
+        API.cgiPost('power.cgi', {
+            action: 'clset',
+            enabled: ($('#cl-en') && $('#cl-en').checked) ? 1 : 0,
+            hi: parseInt(($('#cl-hi') || {}).value || '80', 10),
+            lo: parseInt(($('#cl-lo') || {}).value || '70', 10)
+        }).then(function(r) {
+            if (msg) msg.textContent = r.ok ? t('power.cl-saved') : ('Error: ' + (r.error || '?'));
+            loadCl();
+        }).catch(function(e) {
+            if (msg) msg.textContent = 'Error: ' + (e.message || e);
+        });
+    }
+
     function renderPower(container) {
         container.innerHTML =
             '<h2>' + t('nav.power') + '</h2>' +
@@ -94,13 +121,28 @@
             '<p class="text-small text-muted">' + t('power.chg-note') + '</p>' +
             '<div class="form-actions"><button id="chg-save">' + t('common.save') + '</button>' +
             '<span id="chg-msg" class="text-small" style="margin-left:10px"></span></div>' +
+            '</div>' +
+            '<div class="card"><h3>' + t('power.cl-title') + '</h3>' +
+            '<div class="switch-row"><span class="switch-row-label">' + t('power.cl-en') + '</span>' +
+            '<label class="switch"><input type="checkbox" id="cl-en"><span class="slider"></span></label></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.cl-hi') + '</span>' +
+            '<input type="number" id="cl-hi" min="35" max="100" step="5" style="width:100px"></div>' +
+            '<div class="stat-row"><span class="label">' + t('power.cl-lo') + '</span>' +
+            '<input type="number" id="cl-lo" min="30" max="95" step="5" style="width:100px"></div>' +
+            '<p class="text-small text-muted">' + t('power.cl-note') + '</p>' +
+            '<p class="text-small text-mono" id="cl-state" style="margin:6px 0">—</p>' +
+            '<div class="form-actions"><button id="cl-save">' + t('common.save') + '</button>' +
+            '<span id="cl-msg" class="text-small" style="margin-left:10px"></span></div>' +
             '</div>';
 
         loadSnap();
         loadHist();
         loadCharger();
+        loadCl();
         var sv = $('#chg-save');
         if (sv) sv.addEventListener('click', saveCharger);
+        var clsv = $('#cl-save');
+        if (clsv) clsv.addEventListener('click', saveCl);
         if (_timer) clearInterval(_timer);
         _timer = setInterval(function() {
             if (!$('#power-ma')) { clearInterval(_timer); _timer = null; return; }

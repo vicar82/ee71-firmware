@@ -4,6 +4,7 @@
 
     function renderLogin(container) {
         container.innerHTML = '';
+        if (API.forgetSavedCreds) API.forgetSavedCreds();
         var page = h('div', { id: 'login-page' });
         var box = h('div', { class: 'login-box' });
 
@@ -100,8 +101,11 @@
 
         App.setCleanup(stopLockCountdown);
 
+        var loginReloading = false;
+
         function doLogin() {
             if (lockTimer) return; // locked out; the countdown is the answer
+            if (loginReloading) return; // reload in flight; the page will come back fresh
             var pw = passInput.value.trim();
             if (!pw) { err.textContent = 'Enter the admin password'; return; }
 
@@ -110,10 +114,34 @@
             err.textContent = '';
             if (notice) notice.hidden = true;
 
-            API.login('admin', pw).then(function() {
+            // Watchdog: every fetch inside API.login has a timeout, yet the button
+            // still got stuck on "Logging in..." — some in-tab state (serialized
+            // queue, single-flight relogin promise) can wedge outside any fetch.
+            // If login hasn't settled in 25s, the only guaranteed healer is a full
+            // JS-context restart: reload this tab once (self-heal, no new window).
+            var watchdog = new Promise(function(_, reject) {
+                setTimeout(function() { reject(new Error('login-watchdog')); }, 25000);
+            });
+
+            Promise.race([API.login('admin', pw), watchdog]).then(function() {
                 App.startStatusPolling();
                 window.location.hash = '#/' + (returnRoute || 'dashboard');
             }).catch(function(e) {
+                if (e && e.message === 'login-watchdog') {
+                    var flag = null;
+                    try { flag = JSON.parse(sessionStorage.getItem('ee71-login-reload') || 'null'); } catch (x) {}
+                    if (flag && (Date.now() - (flag.at || 0)) < 90000) {
+                        err.textContent = 'Session state is stuck. Close this tab and open a new one.';
+                        btn.disabled = false;
+                        btn.textContent = 'Log in';
+                        return;
+                    }
+                    try { sessionStorage.setItem('ee71-login-reload', JSON.stringify({ at: Date.now() })); } catch (x) {}
+                    loginReloading = true;
+                    err.textContent = 'Session state is stuck — reloading the page…';
+                    setTimeout(function() { location.reload(); }, 1500);
+                    return;
+                }
                 if (e instanceof API.ApiError) {
                     if (e.code === API.ERR_LOGIN_LOCKED) {
                         startLockCountdown(API.LOGIN_LOCKOUT_SECONDS);
@@ -123,13 +151,13 @@
                         err.textContent = 'Wrong password. After five failed attempts in a row ' +
                             'the interface locks for five minutes.';
                     } else {
-                        err.textContent = e.apiMessage;
+                        err.textContent = e.apiMessage || ('Login rejected (' + (e.code || 'network') + ')');
                     }
                 } else {
                     err.textContent = 'Could not reach the router.';
                 }
             }).then(function() {
-                if (lockTimer) return; // the countdown owns the button now
+                if (lockTimer || loginReloading) return;
                 btn.disabled = false;
                 btn.textContent = 'Log in';
             });

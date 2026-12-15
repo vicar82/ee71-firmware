@@ -172,6 +172,15 @@ allow_charging() {
 	_dis=$(read_int "$BATTP/disable_charging") || return 0
 	[ "$_dis" = "1" ] || return 0
 
+	# charge-limit owns disable_charging inside its window (LO..HI): do not clear it there
+	if [ -r /jrd-resource/charge_limit.conf ]; then
+		( . /jrd-resource/charge_limit.conf 2>/dev/null
+		  [ "$ENABLED" = "1" ] || exit 1
+		  _cl_cap=$(cat "$BATT/capacity" 2>/dev/null)
+		  [ "$_cl_cap" -ge "${LO:-70}" ] 2>/dev/null || exit 1
+		  exit 0 ) && return 0
+	fi
+
 	[ "$(cat /sys/class/power_supply/usb/online 2>/dev/null)" = "1" ] || return 0
 
 	_t=$(read_int "$BATT/temp")                       || return 0

@@ -66,10 +66,16 @@ const API = (() => {
         _loadSavedCreds();
         if (!_savedCreds) return Promise.resolve(false);
         if (_reloginPromise) return _reloginPromise;
-        _reloginPromise = login(_savedCreds.u, _savedCreds.p)
-            .then(function() { return true; })
-            .catch(function() { return false; })
-            .then(function(ok) { _reloginPromise = null; return ok; });
+        // Race against a hard cap: if the attempt wedges for any reason, the
+        // single-flight slot must free up — a stuck _reloginPromise would jam
+        // every future background re-login.
+        var cap = new Promise(function(resolve) { setTimeout(function() { resolve(false); }, 30000); });
+        _reloginPromise = Promise.race([
+            login(_savedCreds.u, _savedCreds.p)
+                .then(function() { return true; })
+                .catch(function() { return false; }),
+            cap
+        ]).then(function(ok) { _reloginPromise = null; return ok; });
         return _reloginPromise;
     }
     _loadSavedCreds();
@@ -510,6 +516,21 @@ const API = (() => {
     const _CGI_MAX = 3;
     const _cgiPending = [];
 
+    // Every request gets a hard timeout. A fetch that never settles (server
+    // busy, half-open connection) used to park the serialized webapi queue
+    // forever: login sat queued behind it with the button stuck on
+    // "Logging in..." until the tab was closed — a new window only worked
+    // because it had a fresh queue.
+    async function fetchWithTimeout(url, options, timeoutMs) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function() { ctrl.abort(); }, timeoutMs || 15000);
+        try {
+            return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     function _webapiThrottled(fn) {
         return new Promise((resolve, reject) => {
             function run() {
@@ -576,11 +597,11 @@ const API = (() => {
                 headers['_TclRequestVerificationToken'] = token;
             }
 
-            const resp = await fetch('/jrd/webapi', {
+            const resp = await fetchWithTimeout('/jrd/webapi', {
                 method: 'POST',
                 headers: headers,
                 body: body
-            });
+            }, 15000);
             const data = await resp.json();
 
             if (data.error) {
@@ -616,7 +637,7 @@ const API = (() => {
                 url += '?' + qs;
             }
 
-            const resp = await fetch(url, { redirect: 'manual' });
+            const resp = await fetchWithTimeout(url, { redirect: 'manual' }, 15000);
 
             // Detect GoAhead auth redirect (302 -> /index.html). Do not reload here:
             // status bar and page background polling catch CGI failures and should not
@@ -633,7 +654,7 @@ const API = (() => {
 
     function cgiPost(path, data) {
         return _cgiThrottled(async () => {
-            const resp = await fetch('/cgi-bin/' + path, {
+            const resp = await fetchWithTimeout('/cgi-bin/' + path, {
                 method: 'POST',
                 redirect: 'manual',
                 headers: {
@@ -641,7 +662,7 @@ const API = (() => {
                     'X-EE71-Request': '1'
                 },
                 body: JSON.stringify(data)
-            });
+            }, 15000);
 
             const ct = resp.headers.get('Content-Type') || '';
             if (resp.status === 0 || resp.type === 'opaqueredirect' ||
@@ -674,6 +695,20 @@ const API = (() => {
         const result = await webapi('Login', {
             UserName: encUser,
             Password: pwHash
+        }).catch(async function(e) {
+            // Server keeps a dying session alive for ~5 min after the client
+            // notices expiry, and allows only ONE session per user. A Login in
+            // that window collides with the corpse and fails — while a fresh
+            // browser window minutes later works, which looked like "the same
+            // window can never log in again". Kill the stale session server-side
+            // and retry once before giving up.
+            var code = (e instanceof ApiError) ? e.code : '';
+            if (code === '010104' || code === '010101' || code === '') {
+                await webapi('Logout').catch(function() {});
+                await new Promise(function(r) { setTimeout(r, 800); });
+                return webapi('Login', { UserName: encUser, Password: pwHash });
+            }
+            throw e;
         });
 
         if (!result || result.token === undefined) {
@@ -865,10 +900,15 @@ const API = (() => {
             }
         } catch (e) {
             if (e instanceof ApiError && ERR_SESSION_EXPIRED.indexOf(e.code) !== -1) {
-                // Stale cookie after page reload — re-login silently with the
-                // saved creds so a returning user lands on the UI, not the form.
-                const relogged = await _tryRelogin();
-                if (relogged) return true;
+                // Stale cookie. Do NOT fire a background re-login here: that
+                // attempt can wedge against the dead server session and its
+                // fetches keep occupying the serialized webapi queue, so the
+                // user's manual login on the form we are about to render queues
+                // behind a zombie (page reload does not help — sessionStorage
+                // keeps the creds, so the same zombie is recreated every load).
+                // A fresh login from the form is the only attempt; background
+                // re-login still exists for sessions that die while the UI is
+                // open (heartbeat path, restoreSession is not involved then).
                 _verificationToken = '';
                 clearCookie();
                 return false;
@@ -904,6 +944,13 @@ const API = (() => {
     return {
         login,
         logout,
+        // Drops saved auto-re-login creds. Called when the login form is shown:
+        // otherwise restoreSession() fires a background _tryRelogin at page load,
+        // that attempt wedges against the dead server session, and the serialized
+        // webapi queue blocks the user's manual login behind it — fresh tab after
+        // reload hangs exactly like the poisoned one, while a new window (empty
+        // sessionStorage, no saved creds) works. Clearing here removes the rival.
+        forgetSavedCreds: clearSavedCreds,
         isLoggedIn,
         restoreSession,
         takeSessionEndNotice,
