@@ -175,6 +175,9 @@
                                 '<option value="' + escHtml(currentMode) + '" selected>Unknown (' + escHtml(currentMode) + ')</option>' : '') +
                         '</select>' +
                     '</div>' +
+                    '<div class="form-actions">' +
+                        '<button class="btn-primary" ' + actionAttr('msetSetMode') + '>Apply</button>' +
+                    '</div>' +
                 '</div>' +
 
                 // Operator Selection
