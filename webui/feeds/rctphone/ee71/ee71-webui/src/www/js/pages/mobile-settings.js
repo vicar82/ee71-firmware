@@ -117,13 +117,16 @@
     // NetworkMode enum, from the EE-specific override the stock SPA applies to
     // this device (build.formatted.js:32211 —  the same block that sets
     // titleName = "4GEE WiFi Mini"). The generic table is
-    // [0 auto, 1 2G, 2 3G, 3 4G]; on the EE71 the override cuts it to the two
-    // values below, so 2G-only and 3G-only are not offered. The previous option
-    // list used strings ('auto', '0302', '03', ...) that match nothing the API
-    // returns, which is why a 4G-only device always rendered as "Auto".
+    // [0 auto, 1 2G, 2 3G, 3 4G]; on the EE71 the stock override cuts it to
+    // [auto, 4G-only], hiding 2G/3G — that is a UI limitation, not a firmware
+    // lock: the API (SetNetworkSettings/NetworkMode) accepts the full enum,
+    // and 3G gives the device a real CS domain (USSD works there; on LTE the
+    // modem reports CS with LAC FFFE and CUSD fails with "no network service").
     var NETWORK_MODES = [
         ['0', 'Auto'],
-        ['3', '4G only (LTE)']
+        ['3', '4G only (LTE)'],
+        ['2', '3G only (WCDMA)'],
+        ['1', '2G only (GSM)']
     ];
     var NETWORK_MODE_VALUES = NETWORK_MODES.map(function(m) { return m[0]; });
 
