@@ -1,0 +1,39 @@
+# Прошивка rung1 (dummy-signed) — ЧЕКЛИСТ
+
+## Что проверяем
+Примет ли PIL dummy-цепочку qtestsign (корень НЕ F4). Если да — кузница без ключа.
+Если модем не стартует (dmesg: pil-q6v5-mss auth error) — откат (ниже), rung2 (реальный F4-ключ).
+
+## Подготовка (мак)
+1. Откатный образ готов: /Users/stacks/Movies/EE71_mod_final/NON-HLOS.ubi
+   (текущий рабочий модем). Копия rung1: /tmp/forge/rung1/.
+
+## Прошивка
+2. Роутер в fastboot: подключить USB к маку, переключить композицию (ee71_switch_adb.py
+   --comp с ADB) → adb reboot bootloader. ЛИМИТ РИСКА: fastboot доступен только
+   пока целы sbl/aboot — мы их не трогаем.
+3. fastboot flash modem <образ>. ВНИМАНИЕ: раздел modem = mtd7; на маке прошивать
+   через собранный образ: fastboot flash modem modem-signed.mbn (single-file,
+   собрать: cat modem.mdt modem.b02..b27? НЕТ — на устройстве /firmware монтируется
+   из ubi-раздела; fastboot flash modem пишет RAW. Формат raw-раздела modem = ?
+   ПРОВЕРИТЬ: как Flash-Firmware-Fastboot.cmd шьёт NON-HLOS → оттуда формат.
+   (Скрипт шьёт ubi-образы напрямую fastboot'ом — modem-раздел, видимо, UBI-том.)
+
+## Критерий результата
+4. Загрузка → dmesg | grep pil-q6v5-mss:
+   - "Brought out of reset" → ПРИНЯТ! Кузница без ключа.
+   - auth/hash error → откат: fastboot flash modem <оригинал>, reboot.
+
+## Откат (всегда доступен пока жив fastboot)
+5. fastboot flash modem NON-HLOS-оригинал → reboot → всё как раньше.
+   EDL нужен только если убиты sbl/tz/rpm/aboot — НЕ ТРОГАЕМ.
+
+## Параметры UBI-тома modem (извлечены из оригинала)
+
+peb 0x20000, leb 0x1f000, min_io 2048, image_seq 1271685307, vol modem.
+Сборка на роутере (его ARM-сборки mtd-utils в /usr/sbin):
+  mkfs.ubifs -m 2048 -e 0x1f000 -c 344 -r /tmp/forge/image modem.ubifs
+  ubinize -p 131072 -m 2048 -O 2048 -s 2048 -x 1 -Q 1271685307 -o NON-HLOS.ubi ubi.ini
+  ubi.ini: [modem_vol] mode=ubi image=modem.ubifs vol_type=dynamic
+           vol_flags=autoresize vol_id=0 vol_name=modem vol_alignment=1
+Папка image = дерево modem/image с заменой mdt/b00/b01 (rung1).
