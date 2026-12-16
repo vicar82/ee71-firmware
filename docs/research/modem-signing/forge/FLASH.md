@@ -37,3 +37,21 @@ peb 0x20000, leb 0x1f000, min_io 2048, image_seq 1271685307, vol modem.
   ubi.ini: [modem_vol] mode=ubi image=modem.ubifs vol_type=dynamic
            vol_flags=autoresize vol_id=0 vol_name=modem vol_alignment=1
 Папка image = дерево modem/image с заменой mdt/b00/b01 (rung1).
+
+## ВХОД В FASTBOOT С МАКА — РЕШЁН (2026-12-16, репетиция пройдена)
+
+Свитчер композиций на маке ВЕШАЕТ устройство (2/2, лечится батареей) — НЕ ИСПОЛЬЗОВАТЬ.
+Рабочая цепочка (вся — с мака, проверена end-to-end):
+
+1. SSH на роутер (ECM работает всегда): `ssh root@192.168.8.1 mac-adb`
+   (скрипт /usr/bin/mac-adb.sh: android0 gadget += ffs, mount functionfs, adbd).
+   Мак: `adb devices` → устройство в статусе device (авторизация не требуется!).
+2. `adb reboot bootloader` → устройство уходит в fastboot (VID 18d1).
+3. `fastboot devices` (platform-tools) — видит.
+4. Прошивка/откат: `fastboot flash modem NON-HLOS.ubi` → `fastboot reboot`.
+5. После перезагрузки гаджет сам возвращается к ecm,mass_storage — скрипт
+   идемпотентен, запускать сколько угодно раз.
+
+Кирпич-анализ (проверен на репетиции): п.1–4 работают даже если модем мёртв
+(PIL отказ) — SSH живёт на AP. Единственный остаточный риск — одновременная
+гибель aboot (не трогаем) — тогда EDL по доке edl-recovery.
