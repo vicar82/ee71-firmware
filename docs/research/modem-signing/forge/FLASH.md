@@ -65,3 +65,29 @@ peb 0x20000, leb 0x1f000, min_io 2048, image_seq 1271685307, vol modem.
   -m 2048 -O 2048 -s 2048 -x 1 -Q 1271685307 (ubi.ini в forge/).
 - Проверено ubireader: UBI# magic, modem.mdt и modem.b01 внутри = rung1,
   b09 = оригинал. Артефакт: release/NON-HLOS-rung1.ubi (~43 МБ).
+
+## 🎉 ВЕРДИКТ RUNG-1 (2026-12-16): КУЗНИЦА РАБОТАЕТ БЕЗ КЛЮЧА
+
+Прошит NON-HLOS-rung1.ubi (dummy-цепочка qtestsign + stub-подпись 0x00*256).
+Результат: **PIL принял образ, модем загрузился ("Brought out of reset"),
+регистрация Beeline LTE, CSQ 27, данные ходят.** Устройство НЕ проверяет
+подпись RSA и НЕ требует рут F4 — принимает любую цепочку сертификатов
+(подтвержден README qtestsign: «some platforms require chain but no valid
+signature»). **Правка модемного образа теперь полностью открыта без ключей.**
+
+Путь образа внутри тома: volume "modem" → **image/** (НЕ modem/image!).
+Три флеша потребовали структуру image/*; mdt/b00/b01 в v3 = rung1,
+остальные сегменты = оригинал.
+
+Инструменты: mkfs.ubifs/ubinize 2.3.1 (macOS arm64, собраны с compat-заглушками
+в forge/compat; критично: форс-инклуд types.h, PKG_CONFIG_PATH=openssl@3,
+порядок -L: openssl@3 ДО /opt/homebrew/lib, иначе libcrypto.4 без ENGINE;
+заглушки endian обязаны определять __BYTE_ORDER — иначе mtd_swab берёт
+BE-ветку и пишет '#IBU' вместо 'UBI#').
+
+Устройство сейчас работает на rung1 (функционально = оригинал, патчей нет).
+
+## Следующие шаги (открытые возможности)
+1. Пилотный патч: atcop-строки (bandpref) — тренировка правки payload в b13.
+2. 3CA: патч ассертов LTE ML1 (b16 pool: cell_idx bitmask, HO RxD, vbuf).
+3. Band/mode-контроль: разобрать NAS-слой (откуда {auto,4G}-whitelist).
