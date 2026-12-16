@@ -49,3 +49,19 @@ leaf:  CN=SecTools Test User, O=SecTools, L=San Diego
   перезаписываются; веб-API валидирует режимы по списку от модема (040701);
   CFUN-данс с пустым LTE band pref не помогает. Единственный непроверенный
   рычаг именно правка образа.
+
+## Дополнение от разведки этапа 1 (2026-12-16)
+
+- Архитектура модемного кода — **Hexagon (Q6)**, e_machine=0xa4. ARM-инструменты
+  не подходят; нужен Ghidra+Hexagon-плагин или llvm-objdump --triple=hexagon.
+- Якорь AT-парсера: строка `dsatcmdp.c` (Qualcomm DS AT command parser) в
+  modem.b12 по vaddr **0xc1d492ac** — отсюда искать таблицу команд/dispatch.
+- **modem.b16 — zlib-сжатый пул строк** (~3 МБ после распаковки): ассерты
+  LTE RRC/ML1 (включая кандидатов 3CA-крашей: `LTE_ML1_SCHDLR_*`, assert'ы
+  cell/bitmask). Для этапа 3 распакованная копия: /tmp/modem_b16.dec.
+- AT-строки (CUSD/CME ERROR/QCRSRP/"no network service") **отсутствуют в образе
+  в plaintext** (raw и распакованные пулы) — таблица команд atcop хранится в
+  нераскрытом формате (обфускация/паковка). Поиск через строки тупиков; путь —
+  реверс парсера от якоря dsatcmdp.c в Ghidra.
+- Инфраструктура: Ghidra 12.2 скачивается; Hexagon-поддержку проверить после
+  установки (нет — ставить ghidra-hexagon-плагин или llvm-objdump).
