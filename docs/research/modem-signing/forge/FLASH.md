@@ -55,3 +55,13 @@ peb 0x20000, leb 0x1f000, min_io 2048, image_seq 1271685307, vol modem.
 Кирпич-анализ (проверен на репетиции): п.1–4 работают даже если модем мёртв
 (PIL отказ) — SSH живёт на AP. Единственный остаточный риск — одновременная
 гибель aboot (не трогаем) — тогда EDL по доке edl-recovery.
+
+## NON-HLOS-rung1.ubi СОБРАН И ПРОВЕРЕН (2026-12-16)
+
+- Инструменты: mkfs.ubifs/ubinize 2.3.1 собраны под macOS arm64 (заглушки
+  /tmp/compat; ОБЯЗАТЕЛЬНО: -include types.h, PKG_CONFIG_PATH openssl@3,
+  порядок -L: openssl@3 раньше /opt/homebrew/lib, иначе libcrypto.4 без ENGINE).
+- Сборка: mkfs.ubifs -m 2048 -e 126976 -c 344 -x lzo -r image; ubinize -p 131072
+  -m 2048 -O 2048 -s 2048 -x 1 -Q 1271685307 (ubi.ini в forge/).
+- Проверено ubireader: UBI# magic, modem.mdt и modem.b01 внутри = rung1,
+  b09 = оригинал. Артефакт: release/NON-HLOS-rung1.ubi (~43 МБ).
