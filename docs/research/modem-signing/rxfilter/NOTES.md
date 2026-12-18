@@ -32,3 +32,11 @@ v2: подавление ВСЕГО семейства ML1/RF по префик�
 обе кандидатные позиции ptr с range-check), LR-логging (fmt "@%08x"/"@%s" в хвосте cave).
 Строки cave: 0xc17fec24 "@%08x", 0xc17fec2a "@%s". Прошито, работает.
 Следующий шаг: по LR из diag-лога — сайт-ассерты, патч «сброс бита» (v3).
+
+## Diag-capture pipeline (2026-12-18) — для сбора LR
+mdlog ищет маску в /sdcard/diag_logs/Diag.cfg (список путей в .data бинарника).
+OEM Diag.cfg найден в jrdresource/bin/Diag.cfg — формат: HDLC-пакеты, разделённые ~ (0x7E).
+Развёрнуто: Diag.cfg -> /media/card/diag_logs/, mdlog -o /cache/logs/mdcap (oem_watch
+пропатчен на тот же -o), mdcap-guard.sh (S96): strings->grep "@c[01].../cur_rx_mask/"
+-> /cache/logs/markers.log + truncate >8МБ + чистка /cache.
+Поток ~1МБ/с (весь диаг-стрим). LR-маркеры v2-фильтра попадают в markers.log.
