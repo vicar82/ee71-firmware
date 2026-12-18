@@ -24,3 +24,11 @@ mba.*, wlan fw, qdsp6*.qdb + патченные modem.mdt/b09), UBI: mkfs.ubifs 
 ## Статус
 Прошито, PIL принял (MBA boot done / Brought out of reset), 3CA работает,
 modem_lvl=SYSTEM (init blackbox форсирует). Полевой тест: метро/нагрузка.
+
+## v2 (2026-12-18) — семейный фильтр + LR-лог
+Метро-тест v1: rx_cfg:16134 подавлен (как задумано), но каскад:
+несогласованный Rx → rflte_mc_rx.c:5337 fatal → ребут; + 2× "Exception detected" (CPU-исключение, путь мимо err_fatal).
+v2: подавление ВСЕГО семейства ML1/RF по префиксу fname ("_ml1_" @+4 / "rflt" @+0,
+обе кандидатные позиции ptr с range-check), LR-логging (fmt "@%08x"/"@%s" в хвосте cave).
+Строки cave: 0xc17fec24 "@%08x", 0xc17fec2a "@%s". Прошито, работает.
+Следующий шаг: по LR из diag-лога — сайт-ассерты, патч «сброс бита» (v3).
