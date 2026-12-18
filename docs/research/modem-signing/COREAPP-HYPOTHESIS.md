@@ -54,3 +54,15 @@
 
 webs не содержит 040701 → валидация не в вебсервере; webs лишь маршрутизирует
 (json_req_config_file: SetNetworkSettings → module 6, act 0).
+
+## Дополнение 2026-12-19 (Ghidra-проект /tmp/ghidra-coreapp)
+- Вердикт железа: 3G ПОДДЕРЖИВАЕТСЯ (спеки EE71: UMTS 900/1800/2100 DC-HSPA+, живые
+  WCDMA NV wl1_srch_rsb_cal и др., rfwcdma_msm+WTR4905 в образе). Софт-лок подтверждён.
+- 40701=0x9EFD: константа в core_app, таблица ошибок VA 0x2ddc04 (запись: ptr msg, code,
+  code, ptr "040701"); FUN_0008580c = конструктор ответа (итерирует 8 записей).
+- Имена в rodata: jrd_qmi_nas_set_nw_sys_sel_pref @0x273424, jrd_nw_set_nw_sys_sel_pref_ext,
+  jrd_get/set_nw_sys_sel_pref, fmt "p_jrd_nw_sys_para_s->nw_type: %d" @0x28a1d4.
+- Xref на имена найден только в FUN_0005bb00 (4KB, без проверок) — основной обработчик,
+  вероятно, инлайнен/табличный доступ; локализация требует следующего захода.
+- Следующий шаг: декомпиляция кластера вокруг FUN_0005bb00 + поиск cmp с масками
+  QMI mode_pref (WCDMA=0x02, GSM=0x01, LTE=0x0C) в соседних функциях.
