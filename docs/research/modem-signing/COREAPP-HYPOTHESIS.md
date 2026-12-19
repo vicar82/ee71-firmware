@@ -174,3 +174,43 @@ AT+CUSD=1,"*100#" → +CME ERROR: no network service — CS-домена нет,
    если политика «LTE must be present» живёт там, правка конфига решает задачу
    БЕЗ пересборки образа модема. Это главная надежда.
 3. Если policy в образе — тогда эпоха QPSA F4 (FINDING.md).
+
+## Сессия 2026-12-20 (вечер): EFS-разведка через USB-DIAG
+
+### Доступ
+`/sbin/usb_composition <ID>` переключает USB-композицию на лету (Wi-Fi при этом
+падает до перезагрузки — вернуть: вытащить батарею). 9084 = diag,qdss,adb,rmnet
+(вид 0x05C6:9084, DIAG=intf0 bulk, ADB=intf3 sub 0x42). 9063 = rndis_qc:ecm_qc,
+9057 = diag,qdss,ffs,rmnet. Доступ с macOS: `pip install pyusb` (venv), adb shell
+с root через ffs-интерфейс (brew adb), ee71-efs2.py — работает (usb:xxxx if0).
+
+### Что прочитано из EFS (ИТОГ: политика НЕ в EFS)
+- /nv/item_files/modem/mmode: lte_bandpref(45 00 08 00… = B1/B3/B7/B20),
+  lte_bandpref_extn_65_256, mmode_1xsxlte_optimization, rpm_sys_time, sd/,
+  sms_only=01, **ue_usage_setting=01 (data-centric!)**.
+- /nv/item_files/modem/nas: pm_chg_plmn_rat=ffffffff (ПУСТО — policyman не
+  принудил PLMN/RAT!), mm_rplmn_type=03, rplmn=ffffff, roam-статусы.
+- /policyman, /nv/item_files/policyman, /nv/item_files/modem/mmode/qmi_nas,
+  /jrdcfg/restore — ОТСУТСТВУЮТ или пусты.
+- Числовые NV 70216/70217/70218 — не существуют в EFS.
+- /nv/item_files/modem/lte/common: только lte_category + lte_fc_macul_target_rates.
+
+### Ключевой факт
+AT^SYSCONFIG? читается: `2,0,1,2` — NV mode_pref УЖЕ = 2 (WCDMA-only, остаток
+старых экспериментов), а модем работает в LTE. Запись AT^SYSCONFIG=2,… → ERROR,
+=13 → +CME ERROR: operation not allowed. Т.е. NAS игнорирует NV mode_pref=2,
+а runtime-запись блокируется — «LTE must be present» захардкожен в коде модема
+(или в mcfg-конфиге оператора EE внутри образа; в MCFG-инвентаре mode_pref не
+находился, но policyman-policy в образе не искали).
+
+### Вывод
+Единственный путь к 3G/USSD: правка образа модема. Инфраструктура готова:
+ModemRE (105K функций, Hexagon), mbn_repack2.py, forge, тестовые ключи QPSA F4
+(FINDING.md). Точки для RE: валидация mode_pref в NAS (отвергает маски без
+0x10), policyman pref_update, возможно mcfg SW_DEFAULT policy-таблицы.
+
+### Побочная находка (ценная!)
+ue_usage_setting = 01 (data-centric). Стоково на EE71 он должен быть 00
+(voice-centric) — data-centric может быть причиной части странностей
+(например, отсутствия эпохой CSFB-поведения). ПРОВЕРИТЬ: выставить 00 и
+наблюдать сеть/поведение. Не трогать вместе с 3G-экспериментами.
