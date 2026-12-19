@@ -113,3 +113,64 @@ oem_restore_setting возвращает mode_pref=0x3f. Победа возмо
 - nvread: errno=5 на write(/dev/diag) — ядро msm 3.10 diagchar: разобрать формат
   (возможно, нужен регистрационный пакет/апплет прежде EFS), либо пользователю
   подключить USB и работать ee71-efs2.py с хоста.
+
+## Сессия 2026-12-20: изоляция 040701 + матрица mode_pref — «LTE must be present»
+
+### Диагностический метод
+- Включение лога core_app: `echo 0 > /jrd-resource/bin/log_level` (читается
+  jrd_get_log_level_from_file из /jrd-resource/bin/log_level), затем ручной запуск
+  `/usr/oem/core_app > /tmp/ca2.log 2>&1 &` — весь jrd-трассировочный вывод с
+  параметрами идёт в stdout (msg_sprintf дублирует в smem, но printf — в консоль).
+
+### Результат лога для SetNetworkSettings{mode:2}
+```
+yoigo conn flag:0                      ← флаг выкл, ветка yoigo не активна
+get paramter, nw_type ret(0), nw_sel_mode ret(0), band_conf ret(-1)
+jrd_set_nw_sys_sel_pref nw_mode(2) sel_mode(0)
+jrd_qmi_nas_set_nw_sys_sel_pref(248) set nw system sel pref failed
+jrd_nw_set_nw_sys_sel_pref(3966) set json_nw_mode(2), nw_sel_mode(0) fail
+```
+Т.е. цепочка ДОХОДИТ до QMI-отправки (FUN_0005bb00), и модем ВОЗВРАЩАЕТ ОШИБКУ
+QMI. 040701 ставится default-веткой FUN_0016cd08 (uVar10=0x9efd при !=0 из
+FUN_0014ca38). Патч 0x16cdc8→0 маскирует отказ (вебморда показывает фейковый
+success) — использовать ТОЛЬКО для диагностики.
+
+### Честная матрица mode_pref (v3 = валидатор always-allow + NOP двух лишних
+### valid-флагов в FUN_0014ca38, default-ветка НЕ тронута; success = реальный)
+| mode | маска | результат |
+|------|-------|-----------|
+| 0 auto | 0x3f | OK |
+| 1 2G | 0x04 | 040701 |
+| 2 3G | 0x08 | 040701 |
+| 3 4G | 0x10 | OK |
+| 4 | 0x14 | OK |
+| 5 LTE+WCDMA | 0x18 | OK |
+| 6 GSM+WCDMA | 0x0c | 040701 |
+| 8 | 0x13 | OK |
+
+**Вывод: модем отвергает ЛЮБОЙ mode_pref без бита LTE (0x10)** — встроенная
+политика «LTE must be present» (policyman/UE-usage на уровне QMI-валидации).
+Отдельно: энфорсмент-сброс мгновенный (<1 с) — даже принятые маски (result=0x0)
+немедленно читаются обратно как 0x3f. Голый k h08 через qnasvc даёт result=0x0,
+но GET сразу показывает 0x3f — ранее «успешные» применения были иллюзией.
+
+### USSD в LTE
+AT+CUSD=1,"*100#" → +CME ERROR: no network service — CS-домена нет, IMS-USSD
+не поддерживается. Фолбэк-режим 0x18 не помогает: сброс в 0x3f мгновенный.
+
+### Текущее состояние
+- Роутер на СТОКОВОМ core_app (восстановлен из /usr/oem/core_app.bak-3g, md5
+  d024dd00…). log_level-файл удалён.
+- Пропатченные бинарники сохранены локально: /tmp/core_app_v2 (валидатор+default0
+  +2 NOP), /tmp/core_app_v3 (валидатор+2 NOP), /tmp/core_app_patched (валидатор),
+  /tmp/core_app_debug3 (3 сайта 0x9efd→0), /tmp/core_app_dbg_B (валидатор+default0).
+
+### Следующий заход (перед правкой образа!)
+1. **EFS-доступ**: nvread через /dev/diag НЕ работает (write errno=5 на всех
+   форматах; ядро msm 3.10 diagchar требует, видимо, ioctl-регистрации) — чинить
+   nvread (RE diagchar) ИЛИ проще: подключить роутер USB к Mac и работать
+   ee71-efs2.py с хоста.
+2. Через EFS прочитать /policyman/* (policy XML) и /nv/item_files/modem/mmode/* —
+   если политика «LTE must be present» живёт там, правка конфига решает задачу
+   БЕЗ пересборки образа модема. Это главная надежда.
+3. Если policy в образе — тогда эпоха QPSA F4 (FINDING.md).
