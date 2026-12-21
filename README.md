@@ -1,4 +1,4 @@
-# EE71 Custom Firmware v1.4
+# EE71 Custom Firmware v1.6
 
 Кастомная прошивка для мобильного 4G-роутера **Alcatel EE71** (TCL T77W676, Qualcomm MDM9640, LTE Cat 7).
 
@@ -56,7 +56,7 @@
 
 ### Windows
 
-1. Скачай `EE71-firmware-v1.4.zip` из [Releases](../../releases) и распакуй.
+1. Скачай `EE71-firmware-v1.6.zip` из [Releases](../../releases) и распакуй.
 2. Подключи роутер USB-кабелем. Если он определился как CD-ROM/модем — переключи
    USB-композицию так, чтобы появился **ADB**-интерфейс (вебморда → Настройки → USB,
    либо TCL USB Switch Tool).
