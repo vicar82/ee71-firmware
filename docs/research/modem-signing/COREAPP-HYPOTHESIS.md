@@ -251,3 +251,32 @@ ue_usage_setting = 01 (data-centric). Стоково на EE71 он должен
 - Разблокировка ВСЕХ band чипа: правка band-оверрайдов mcfg в modem.b12
   (записи 0x1aac/0x1aad, стоковая маска B1/B3/B7/B20) + хэши + прошивка.
   Подпись решена → задача стала инженерной, без глубокого RE.
+
+## Сессия 2026-12-21 (утро): LTE bands — NV lte_bandpref ДЕКОРАТИВЕН
+
+### Эксперимент (efs2 по USB-DIAG, композиция 9084)
+- NV /nv/item_files/modem/mmode/lte_bandpref сток = 45 00 08 00 (B1/B3/B7/B20).
+- Записана маска B3-only (04 00 00 00 00 00 00 00), read-back ок.
+- Кэмпинг НЕ изменился: $QCRSRP earfcn 525 (B1!) + 1301 (B3), CA B1+B3 активно.
+- ВЫВОД: lte_bandpref NV не управляет кэмпингом (подтверждено эмпирически, согласуется
+  с PROTOCOL.md «ДЕКОРАТИВЕН»). NV возвращён в сток (45 00 08 00).
+- AT$QCBANDPREF — запись не принимается (legacy bandpref для BC, не LTE; «46.Any» —
+  перечисление, не команда разблокировки).
+
+### Где реальный band-набор (гипотезы, требуют RE)
+1. RF band config (rflte_bc_config) — RF-драйвер строит список bands при старте из
+   NV rfnv (калибровки) +/или compiled tables. Строки rflte_* в образе: rflte_core_txpl,
+   rflte_dm_rx (asdiv), rfcommon_nv. RFNV дамп: /Users/stacks/Documents/project/kimi/ee71/rfnv
+   (862 числовых файла; карта id→band не разобрана).
+2. mcfg-записи b13 @0xc259ea02/0xc259e982/0xc259ea12 (маски 0x44/0x44/0x45 = B3+B7 /
+   B3+B7 / B1+B3+B7, runtime-указатели в нули до загрузки) — кандидаты на band config
+   (совпадение с B3/B7/B1 косвенное, B20 нет). НЕ патчить вслепую без понимания.
+3. prune_ca_combos / CA combo tables (00028874) — влияют на CA, не на первичный кэмпинг.
+
+### Следующий заход (LTE bands)
+- RE rfcommon_nv / rflte band-config: найти таблицу {band → nv_container_id} в b09/b16
+  (искать строки "rflte" + структуру с count=4 и band enum 1,3,7,20).
+- Затем: расширить таблицу до нужных band (B8/B28/B38/B40) или пропатчить NV-container
+  маску; проверить кэмпинг на B38/B40 (Beeline Москва TDD 2.6/2.3).
+- Ограничение железа: FE/антенны EE71 заточены под B1/B3/B7/B20 — прочие bands
+  могут работать со слабым сигналом или не работать вовсе; B38/B40 — кандидаты.
