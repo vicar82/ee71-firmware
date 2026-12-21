@@ -79,10 +79,10 @@
                 '<p class="text-small text-muted">Одна сеть Wi-Fi. Выберите диапазон — роутер работает на нём одном (одновременно 2.4+5 не поддерживаются).</p>' +
                 '<div class="float-field">' +
                     '<label>Диапазон</label>' +
-                    '<div style="display:flex;gap:1rem;align-items:center">' +
-                        '<label style="display:flex;gap:.35rem;align-items:center"><input type="radio" name="wifi-band" value="2g"' + (_band === '2g' ? ' checked' : '') + '> 2.4 GHz</label>' +
-                        '<label style="display:flex;gap:.35rem;align-items:center"><input type="radio" name="wifi-band" value="5g"' + (_band === '5g' ? ' checked' : '') + '> 5 GHz</label>' +
-                        '<span class="text-small text-muted" id="wifi-band-state">' + (_band === '2g' ? ((_settings.AP2G && _settings.AP2G.ApStatus) ? 'AP активна' : 'выключена') : ((_settings.AP5G && _settings.AP5G.ApStatus) ? 'AP активна' : 'выключена')) + '</span>' +
+                    '<div style="display:flex;gap:1rem;align-items:center;position:static;padding-top:.35rem">' +
+                        '<label style="display:flex;gap:.35rem;align-items:center;position:static;padding:0;background:none"><input type="radio" name="wifi-band" value="2g" style="width:auto;margin:0"' + (_band === '2g' ? ' checked' : '') + '> 2.4 GHz</label>' +
+                        '<label style="display:flex;gap:.35rem;align-items:center;position:static;padding:0;background:none"><input type="radio" name="wifi-band" value="5g" style="width:auto;margin:0"' + (_band === '5g' ? ' checked' : '') + '> 5 GHz</label>' +
+                        '<span class="text-small text-muted" id="wifi-band-state" style="position:static">' + (_band === '2g' ? ((_settings.AP2G && _settings.AP2G.ApStatus) ? 'AP активна' : 'выключена') : ((_settings.AP5G && _settings.AP5G.ApStatus) ? 'AP активна' : 'выключена')) + '</span>' +
                     '</div>' +
                 '</div>' +
                 '<div class="float-field">' +
