@@ -79,6 +79,7 @@ apply_mode_ap_status() {
     case "$_mode" in
         dual) _s2g=1; _s5g=null; _sguest=1 ;;
         2g)   _s2g=1; _s5g=null; _sguest=0 ;;
+        5g)   _s2g=0; _s5g=1;   _sguest=0 ;;
         *)    printf '%s' "$_body"; return 0 ;;
     esac
     printf '%s' "$_body" | jq -c \
@@ -156,22 +157,36 @@ esac
 case "$ACTION" in
 
 status)
-    # Return hostapd process status + DB settings summary
+    # Band summary. qcmap_wifi_ctl assumes "wlan0 is always 2.4 GHz and
+    # 5 GHz is the guest AP" and reports conf_2g from that model. Devices
+    # whose primary AP runs on 5 GHz (WlanMode=AP, hostapd hw_mode=a) then
+    # get a phantom "2.4 GHz on" that does not match the radio, and the UI
+    # traps the user. Recompute both flags from the actual hostapd configs:
+    # conf_2g = primary AP on 2.4, conf_5g = any 5 GHz AP up (primary or guest).
+    W1RUN=false
+    ps w 2>/dev/null | grep 'hostapd.*hostapd-wlan1' | grep -qv grep && W1RUN=true
+    HW0=$(sed -n 's/^hw_mode=\(.*\)/\1/p' /etc/hostapd.conf 2>/dev/null | head -1)
+    CONF2G=false; CONF5G=false
+    [ "$HW0" = "g" ] && CONF2G=true
+    { [ "$HW0" = "a" ] || [ "$W1RUN" = "true" ]; } && CONF5G=true
     if [ -x "$WIFI_CTL" ]; then
         # Buffer the output: emitting it straight through would risk a
         # partial object followed by an error object on the same stream.
         OUTPUT=$(run_timeout "$WIFI_STATUS_TIMEOUT" "$WIFI_CTL" status 2>/dev/null)
         if [ -n "$OUTPUT" ]; then
-            printf '%s\n' "$OUTPUT"
+            printf '%s' "$OUTPUT" | jq -c \
+                --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
+                '. + {conf_2g:$c2g, conf_5g:$c5g}' 2>/dev/null \
+                || printf '%s\n' "$OUTPUT"
         else
             json_err "qcmap_wifi_ctl status gave no answer within ${WIFI_STATUS_TIMEOUT}s"
         fi
     else
-        W0=false; W1=false
+        W0=false
         ps w 2>/dev/null | grep 'hostapd.*hostapd\.conf' | grep -qv grep && W0=true
-        ps w 2>/dev/null | grep 'hostapd.*hostapd-wlan1' | grep -qv grep && W1=true
-        jq -n --argjson wlan0 "$W0" --argjson wlan1 "$W1" \
-            '{"wlan0":$wlan0,"wlan1":$wlan1}'
+        jq -n --argjson wlan0 "$W0" --argjson wlan1 "$W1RUN" \
+            --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
+            '{"wlan0":$wlan0,"wlan1":$wlan1,"conf_2g":$c2g,"conf_5g":$c5g}'
     fi
     ;;
 
@@ -215,17 +230,16 @@ apply)
 
     # Validate mode field (if present).
     #
-    # 5g is rejected, not accepted-and-ignored. It means "5GAPStatus=1"
-    # (core_app switches wlan0 itself to 5 GHz) while the device is in
-    # AP-AP with wlan1 already on 5 GHz — two 5 GHz APs on one QCA6174
-    # radio, which does 2.4+5 but not 5+5. One of the two hostapd then
-    # fails to come up and QCMAP can take the whole WLAN down with it.
-    # A mode that cannot work should fail at the edge, loudly, rather
-    # than downstream in the driver.
+    # 2g / 5g / dual are all supported. Verified live on the EE71: '5g'
+    # (AP2G.ApStatus=0, AP5G.ApStatus=1, guest off) makes core_app move the
+    # primary AP (wlan0) itself to 5 GHz (hw_mode=a) — a single 5 GHz AP, not
+    # two. The dangerous combination — AP5G.ApStatus=1 together with the guest
+    # AP enabled (5+5 on one QCA6174 radio) — is still refused by
+    # qcmap_wifi_ctl, so it cannot be constructed from any of these modes.
     MODE=$(normalize_mode)
     if [ -n "$MODE" ]; then
         case "$MODE" in
-            2g|dual) ;;
+            2g|5g|dual) ;;
             5g)
                 echo '{"error":"mode 5g is not supported: it would put two 5 GHz APs on one radio. The device is always dual-band (AP-AP); use dual, or 2g to switch 5 GHz off."}'
                 exit 0
@@ -336,7 +350,10 @@ restart)
 
     sleepget)
         E=0; S=01:00; EN=07:00
-        [ -f /jrd-resource/wifisleep.conf ] && . /jrd-resource/wifisleep.conf
+        if [ -f /jrd-resource/wifisleep.conf ]; then
+            . /jrd-resource/wifisleep.conf
+            E="${ENABLED:-$E}"; EN="${END:-$EN}"
+        fi
         jq -n --argjson e "$E" --arg s "$S" --arg en "$EN" \
             '{ok:true,enabled:$e,start:$s,end:$en}'
         ;;
