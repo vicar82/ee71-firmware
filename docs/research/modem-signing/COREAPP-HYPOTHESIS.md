@@ -306,3 +306,30 @@ ue_usage_setting = 01 (data-centric). Стоково на EE71 он должен
   3. антенные фильтры под B38/B40 — неизвестно, насколько пригодны.
 - Следующий заход: RE rfcommon_nv/rflte таблицы NV-id→band (Ghidra, строки b20
   через GP-адресацию) + определить, есть ли NV-container маска band-set.
+
+## Сессия 2026-12-21 (3G): обработчик 0x33 разобран — валидация в QuRT-слое
+
+### Найдено (Ghidra, ModemRE)
+- Таблица NAS cmd-handlers: b13 @0xc25f2c38, записи {handler_ptr(b09), msg_id, rodata_ptr(b12)}
+  по 12 байт. SET Sys Sel Pref = msg **0x33** → handler **FUN_c14863bc** (@c14863bc, b09;
+  в таблице он последний, за ним нули). GET 0x34 → FUN_c146129c.
+- nas_set_syspref_handler (FUN_c14863bc): decode TLV → FUN_c147fd3c (парсер в буфер 0x600),
+  apply → **FUN_c147fc48**. Она вызывает **thunk_EXT_FUN_d033d6a8(param_7, 0x40000024,
+  buf, &resp)** — RPC с control-id 0x40000024. Отказ = **0x51** (QMI error path).
+- **0xd033d6a8 — вне всех LOAD-сегментов модема** (не b02-b27, не MBA 0x04417000) → вызов
+  в QuRT kernel/сервис. Валидация «LTE must be present» живёт ТАМ, недосягаемо для патча
+  через образ modem. Return codes по пути: 0xf, 0x29, 0x5a, 0x51.
+- fuzz .data (5 сайтов 0x3f→0x08 в b13/b10) — pref не изменился: 0x3f не берётся
+  из этих мест (живёт в CM/QuRT-структуре). Патчи безвредны (модем работает).
+
+### Вывод по 3G
+- Все обычные рычаги исчерпаны: AP (core_app), NV (EFS полностью разведён), QMI-доступ
+  (qnasvc set = no-op), образ модема (handler разобран, валидация за границей сегментов).
+- Оставшиеся идеи: (1) fuzz CM-слоя (1056 кандидатов с imm 0x51 — дорого);
+  (2) SDSS-скрипты (ssscr_*_mode_pref_* в b12, rodata доступен) — System Selection
+  Scripts определяют поведение выбора сети, потенциально можно переключить приоритет;
+  (3) патч band_conf через RE rfcommon_nv (та же GP-стена).
+
+### Статус роутера
+- Прошит образ: live (v2-фильтр) + fuzz-патчи b13 (CA-combo masks c5 80 08 08, безвредны)
+  + fuzz 0x3f→0x08 (b13/b10, безвредны). LTE B1+B3 CA работает. Все фиксации в git.
