@@ -190,8 +190,11 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
         if (nas) {
             static u8 q[376];
             for (int i = 0; i < 376; i++) q[i] = 0;
+            unsigned long long mask = 0;
+            { const char *p = cmd + 1; while (*p == ' ') p++;
+              if (p[0] == 'h') { p++; while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { unsigned d = (*p <= '9') ? (*p - '0') : (*p - 'a' + 10); mask = mask * 16 + d; p++; } } }
             q[24] = 1; *(u16 *)(q + 28) = 0x3f;      /* mode_pref */
-            q[32] = 1; *(u64 *)(q + 40) = 0x300700000FFF0380ULL; /* band_pref */
+            q[32] = 1; *(u64 *)(q + 40) = mask;      /* band_pref */
             static u8 r[128];
             for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
             int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
