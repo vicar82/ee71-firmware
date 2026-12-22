@@ -222,6 +222,11 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
             for (int i = 0; i < 376; i++) q[i] = 0;
             q[24] = 1; *(u16 *)(q + 28) = (u16)mode;
             q[32] = 1; *(u64 *)(q + 40) = mask;
+            /* опции: s=srv_domain(TLV0x16 u8@52 valid@48)=1, d=duration(TLV0x10 u8@1 valid@0)=1 */
+            { for (const char *o = p; *o; o++) {
+                if (*o == 's') { q[48] = 1; q[52] = 1; }
+                if (*o == 'd') { q[0] = 1; q[1] = 1; }
+            } }
             static u8 r[64];
             for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
             int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
