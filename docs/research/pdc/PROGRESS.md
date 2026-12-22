@@ -24,3 +24,54 @@ zig cc -target arm-linux-musleabi -shared -nostdlib -fPIC -O1 -o pdcsvc.so pdcsv
 (LOAD_CONFIG 0x25 + ACTIVATE 0x2B) теоретически возможна БЕЗ переподписи.
 Следующий шаг: разобрать формат pdc_load_config_req (config_type + config_file
 blob в формате MCFG policy XML) и декодировать resp-структуры pdc_v01.
+
+---
+
+## Сессия 2 (2026-12-22, офлайн-фаза): IDL раскодирован, формат MCFG изучен, blob собран
+
+### Декодирование resp-загадки
+Распарсен `pdc_qmi_idl_service_object_v01` из libqmiservices.so.1 парсером
+`parse_pdc.py` (QMI IDL v6, раскладки из qmi_idl_lib_internal.h + encdec/qmi_idl_lib.c,
+hades2013/qmi-framework). Все std-resp = `{enum2 result @0, enum2 error @4}` →
+`01 00 00 00 11 00 00 00` = **result=1 FAILURE, error=0x11 (INVALID_TX_ID)** —
+пустые req отклонялись сервисом (нет mandatory TLV), это не «пустые данные».
+LIST (0x24) с пустым req = SUCCESS (все TLV optional) → конфигов действительно нет.
+
+### Карта сообщений (vendor id → семантика по форме, публичный pdc v01 сдвинут)
+- REQ: 0x1e supported-msgs (пуст), 0x1f supported-fields {u16}, 0x20 {u8 opt} = ind-register,
+  0x22 {type mand, u32×2 opt} = GET_SELECTED, 0x23 {agg{type,id[124]}, u32×2},
+  0x24 {u32×2 opt} = LIST, 0x25 {type, id_len opt, id[124] opt} = SET/ACT-кандидат,
+  **0x26 = LOAD_CONFIG** (agg{type, id[124], file_len, file[32768]}, max_wire=32920),
+  0x27 {type, u32×4 opt}, 0x28 {agg{type,id[124]}, u32 opt} = GET_CONFIG_INFO,
+  0x29/0x2a {type, u32 opt}, 0x2b {type, u32×2 opt}, 0x2c {type, id[124], u32, u16[255]}.
+- RESP: почти все = result/error only; 0x26 resp + opt bool@9.
+- IND: 0x21 {type,id[124]} = config-change, 0x24 list-answer (agg[25]), 0x2c {…,file[32k]}.
+
+### Формат MCFG (sbaresearch/mbn-mcfg-tools, FORMAT.md + mcfg.py)
+Header: "MCFG", fmt u16, ctype u16 (0=hw,1=sw), nitems u32, carrier u16, res u16,
+**version_id u16 = 4995 обязателен**, ver_sz u16, version. Item: `<IBBH` hdr;
+NV(type1): nv_id u16 + clen u16 + data; FILE(type2/4): magic1=1,fnlen,path,magic2=2,clen,data.
+Trailer: `<IHHH`(len,10,res,0xA1)+clen+"MCFG_TRL"+items+pad4; items op: 0 start{0001},
+1/5 version, 2 mcc/mnc, 3 operator, 4 iccids, **checksum(8) в реальных конфигах НЕТ**.
+PDC config_file = сырые байты MCFG-сегмента (magic→trailer).
+
+### Дифф операторских конфигов (testmbns/*.mbn)
+EE (lg_k10/g4s_eu_ee): **NV 0x000a DigitalAnalogModePreference = 00 04 00** (attr 0x29),
+ue_usage=00, voice_domain=03, supp_ss_domain=02, sms_domain=01.
+H3G и др.: 0x0a = `07 00 1f 00` (0x1f = все режимы) или `06 00 0d 00`.
+→ дифф «LTE must be present» = NV 0x0a значение 4 у EE.
+
+### Собрано
+- `build_custom_mcfg.py` → /tmp/pdc_cfg.bin (112 Б): header(fmt3, sw, ver 03 22 01 77,
+  ver_id 4995) + NV 0x0a = `07 00 1f 00` + трейлер клон EE (version1/2 пропатчены).
+- pdcsvc.c: новые команды `i`(indreg 0x20) `g`(get_selected 0x22) `l`(list 0x24)
+  `L`(load 0x26 из /tmp/pdc_cfg.bin) `a/b/c/e`(activate-кандидаты 0x25/0x2b/0x2a/0x29).
+  Собрано /tmp/qmi-libs/pdcsvc.so (e_flags очищены).
+
+### Следующий шаг (live, нужен роутер)
+1. scp pdcsvc.so + pdc_cfg.bin → /tmp роутера.
+2. `i` (indreg) → `L` (load) → смотреть resp {result,error} + IND 0x26/0x21.
+3. `l` (list): конфиг должен появиться с id=03220177.
+4. `a` (0x25 {type=1,id}) → result=0? Иначе `b`/`c`/`e`.
+5. Проверка: CFUN-цикл → mode_pref держится не-LTE-only, COPS act=2 (UTRAN),
+   USSD. Откат: удалить конфиг (delete-кандидат) или выбрать default.

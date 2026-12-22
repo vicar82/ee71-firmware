@@ -108,6 +108,63 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
         rc = p_send(cli, mid, &q, sizeof(q), r, sizeof(r), 8000);
         wr("cmd rc="); wh((unsigned long)rc); wr("mid="); wh(mid);
         whex("resp", r, 256);
+    } else if (cmd[0] == 'i') {
+        /* 0x20: indication register. struct: u8 valid@0, u8 report@1 */
+        u8 q[2] = {1, 1};
+        static u8 r[64];
+        for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+        rc = p_send(cli, 0x20, q, sizeof(q), r, sizeof(r), 8000);
+        wr("indreg rc="); wh((unsigned long)rc);
+        whex("resp", r, 16);
+    } else if (cmd[0] == 'g') {
+        /* 0x22: get_selected. struct: u32 type@0, valid16@4, u32@8, valid17@12, u32@16 */
+        u8 q[20]; for (int i = 0; i < 20; i++) q[i] = 0;
+        *(u32 *)q = 1; /* config_type = sw */
+        static u8 r[64];
+        for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+        rc = p_send(cli, 0x22, q, sizeof(q), r, sizeof(r), 8000);
+        wr("getsel rc="); wh((unsigned long)rc);
+        whex("resp", r, 32);
+    } else if (cmd[0] == 'l') {
+        /* 0x24: list. struct: valid16@0, u32 type@4, valid17@8, u32@12 */
+        u8 q[16] = {1,0,0,0, 1,0,0,0, 0,0,0,0, 0,0,0,0};
+        static u8 r[3320];
+        for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+        rc = p_send(cli, 0x24, q, sizeof(q), r, sizeof(r), 8000);
+        wr("list rc="); wh((unsigned long)rc);
+        whex("resp", r, 256);
+    } else if (cmd[0] == 'L') {
+        /* 0x26: load config из /tmp/pdc_cfg.bin */
+        int fd = (int)sc3(5, (long)"/tmp/pdc_cfg.bin", 0, 0);
+        if (fd < 0) die("no /tmp/pdc_cfg.bin");
+        static u8 q[32924];
+        for (unsigned i = 0; i < sizeof(q); i++) q[i] = 0;
+        int n = (int)sc3(3, fd, (long)(q + 140), 32768);
+        sc3(6, fd, 0, 0);
+        if (n <= 0) die("cfg read fail");
+        *(u32 *)(q + 0) = 1;         /* config_type = sw */
+        *(u32 *)(q + 4) = 4;         /* config_id_len */
+        q[8] = 0x03; q[9] = 0x22; q[10] = 0x01; q[11] = 0x77; /* id = version */
+        *(u32 *)(q + 132) = (u32)n;  /* file_len (mandatory tlv) */
+        *(u32 *)(q + 136) = (u32)n;  /* array len field */
+        static u8 r[64];
+        for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+        rc = p_send(cli, 0x26, q, sizeof(q), r, sizeof(r), 15000);
+        wr("load rc="); wh((unsigned long)rc); wr("file_len="); wh((unsigned long)n);
+        whex("resp", r, 16);
+    } else if (cmd[0] == 'a' || cmd[0] == 'b' || cmd[0] == 'c' || cmd[0] == 'e') {
+        /* activate-кандидаты: a=0x25 {type, id_len, id}, b=0x2b, c=0x2a, e=0x29 */
+        unsigned long mid = cmd[0] == 'a' ? 0x25 : cmd[0] == 'b' ? 0x2b : cmd[0] == 'c' ? 0x2a : 0x29;
+        static u8 q[148]; for (int i = 0; i < 148; i++) q[i] = 0;
+        *(u32 *)(q + 0) = 1;                 /* type = sw */
+        q[4] = 1; *(u32 *)(q + 8) = 4;       /* id_len present (0x25 shape) */
+        q[12] = 1; *(u32 *)(q + 16) = 4;     /* id array present (0x25 shape) */
+        q[20] = 0x03; q[21] = 0x22; q[22] = 0x01; q[23] = 0x77;
+        static u8 r[64];
+        for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+        rc = p_send(cli, mid, q, 148, r, sizeof(r), 8000);
+        wr("act mid="); wh(mid); wr(" rc="); wh((unsigned long)rc);
+        whex("resp", r, 16);
     } else if (cmd[0] >= '2' && cmd[0] <= '9') {
         /* формат: HH[t] где HH = hex msg id (22..2c), t = послать 4-байтный type */
         unsigned hv = 0;
