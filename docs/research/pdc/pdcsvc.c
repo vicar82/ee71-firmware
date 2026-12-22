@@ -215,7 +215,7 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
             wr("nas init rc="); wh((unsigned long)nrc);
         }
         if (nas) {
-            unsigned lo = cmd[0] == 'V' ? 0x34 : 0x20, hi = cmd[0] == 'V' ? 0x34 : 0x30;
+            unsigned lo = cmd[0] == 'V' ? 0x34 : 0x20, hi = cmd[0] == 'V' ? 0x34 : 0x40;
             for (unsigned id = lo; id <= hi; id++) {
                 static u8 r[1024];
                 for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
