@@ -174,6 +174,30 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
         rc = p_send(cli, 0x1e, 0, 0, r, sizeof(r), 8000);
         wr("supported rc="); wh((unsigned long)rc);
         whex("resp", r, 64);
+    } else if (cmd[0] == 'B') {
+        /* NAS set_syspref (0x33) 376B: mode_pref valid@24 u16@28=0x3f, band_pref valid@32 u64@40=mask */
+        extern char nas_qmi_idl_service_object_v01[];
+        static qmi_service_info nsvc[4];
+        void *nas = 0; unsigned int nnum = 0;
+        int nrc = p_gs(nas_qmi_idl_service_object_v01, 0, 0, &nnum);
+        wr("nas svc rc="); wh((unsigned long)nrc);
+        if (nrc == 0 && nnum >= 1) {
+            unsigned int cap = 4, nout = 0;
+            p_gs(nas_qmi_idl_service_object_v01, nsvc, &cap, &nout);
+            nrc = p_init(&nsvc[0], nas_qmi_idl_service_object_v01, 0, 0, 0, &nas);
+            wr("nas init rc="); wh((unsigned long)nrc);
+        }
+        if (nas) {
+            static u8 q[376];
+            for (int i = 0; i < 376; i++) q[i] = 0;
+            q[24] = 1; *(u16 *)(q + 28) = 0x3f;      /* mode_pref */
+            q[32] = 1; *(u64 *)(q + 40) = 0x300700000FFF0380ULL; /* band_pref */
+            static u8 r[128];
+            for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+            int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
+            wr("B.set rc="); wh((unsigned long)rc);
+            whex("B.resp", r, 24);
+        }
     } else if (cmd[0] == 'S' || cmd[0] == 'V') {
         /* NAS: S = пробег get-сообщений 0x20-0x30 пустым req; V = только 0x34 */
         extern char nas_qmi_idl_service_object_v01[];
@@ -190,7 +214,7 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
         if (nas) {
             unsigned lo = cmd[0] == 'V' ? 0x34 : 0x20, hi = cmd[0] == 'V' ? 0x34 : 0x30;
             for (unsigned id = lo; id <= hi; id++) {
-                static u8 r[256];
+                static u8 r[1024];
                 for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
                 int rc2 = p_send(nas, id, 0, 0, r, sizeof(r), 3000);
                 if (rc2 == 0) {

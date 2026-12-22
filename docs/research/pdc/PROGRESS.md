@@ -104,3 +104,33 @@ H3G и др.: 0x0a = `07 00 1f 00` (0x1f = все режимы) или `06 00 0d
 - После перезагрузки: mode_pref QMI = 0x3f (как было; маска QMI не зеркалит
   NV10 бит-в-бит), set mode 2 (WCDMA-only) через qnasvc k h02 → result=0.
 - Проверяется: camping UTRAN / USSD / валидатор 040701 в webui.
+
+---
+
+## Сессия 4 (2026-12-22, вечер): band_pref=0 найден, но заперт на 3 уровнях
+
+### Факты
+- GET sys_sel (0x34) после ребута: mode_pref=0x3f, **band_pref (GSM/WCDMA u64) = 0,
+  valid=1**; lte_band_pref unrestricted. lte_bandpref читается из EFS-файла
+  /nv/item_files/modem/mmode/lte_bandpref (raw u64, у нас B1+B3+B7+B20=0x80045).
+- SET 0x33 с band_pref (TLV 0x15, valid@32, u64@40) → result=1 **error=0x30**
+  (тот же band-lock, что lte_band у зарегистрированных, но постоянный).
+- В образе модема ровно 2 MCFG: def-sw (b13@0x2e4878: NV47 banner, NV352=2 PS-only,
+  AT-strings) и def-hw. **Ни NV10, ни band_pref конфиги НЕ трогают.**
+- NV10=7 после ребута → **снова 4** (реассерт на старте; NV352=3 пережил — его
+  никто не пишет).
+- /nv/item_files/modem/mmode/bandpref создан (u64 0x300700000FFF0380) — НЕ
+  подхватился (строки модема: файла bandpref не существует; читается lte_bandpref).
+- NV 0x1B (classic band pref): read = нули с обрамлением 0x14 (=отказ/пусто),
+  write8 = без ответа. Путь мёртв.
+- Битовая маска RAT NV10: 0x04=LTE only (EE), 0x1f=все (H3G); записанное 0x07
+  переживает до ребута, потом core_app/модем возвращает 4.
+- QMI-энфорсмент 0x30 = band settings not allowed (EE carrier-lock, модемный слой).
+
+### Вывод
+3G закрыт ТРЕМЯ независимыми замками: (1) band_pref=0 применяется при старте
+(кто-то пишет — вероятно core_app как часть LTE-профиля); (2) NV10 реассертится=4;
+(3) QMI set band_pref отклонён 0x30. PDC/EFS/NV-прямой обход не работают.
+Единственный реальный путь: **патч core_app** (ARM, источник boot-профиля и
+валидатора 040701) ± патч Hexagon (0x30). Оба делаемы (есть Ghidra-проекты и
+кузница образа), но это отдельная RE-сессия.
