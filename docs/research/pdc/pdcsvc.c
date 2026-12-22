@@ -174,6 +174,108 @@ int qmi_client_send_msg_async(void *handle, unsigned long msg_id, void *req, uns
         rc = p_send(cli, 0x1e, 0, 0, r, sizeof(r), 8000);
         wr("supported rc="); wh((unsigned long)rc);
         whex("resp", r, 64);
+    } else if (cmd[0] == 'D') {
+        /* NAS 0x37 (80B): e4@0, u16@4, e4@8, u16[32]@16 len@12 */
+        extern char nas_qmi_idl_service_object_v01[];
+        static qmi_service_info nsvc[4];
+        void *nas = 0; unsigned int nnum = 0;
+        int nrc = p_gs(nas_qmi_idl_service_object_v01, 0, 0, &nnum);
+        if (nrc == 0 && nnum >= 1) {
+            unsigned int cap = 4, nout = 0;
+            p_gs(nas_qmi_idl_service_object_v01, nsvc, &cap, &nout);
+            nrc = p_init(&nsvc[0], nas_qmi_idl_service_object_v01, 0, 0, 0, &nas);
+        }
+        if (nas) {
+            static u8 q[80];
+            for (int i = 0; i < 80; i++) q[i] = 0;
+            /* cmd: "D aabb" — aa=hex e4@0, bb=hex u16@4 ; "D t<x> b<b1,b2..>" не делаем — только база */
+            { const char *s = cmd + 1; while (*s == ' ') s++;
+              if (s[0] == '1') { *(u32 *)q = 1; }                    /* e4@0=1 */
+              else if (s[0] == '2') { *(u32 *)q = 1; *(u32 *)(q+12) = 2; *(u16 *)(q+16) = 0x15; *(u16 *)(q+18) = 0x16; }
+              else if (s[0] == '3') { *(u32 *)q = 2; *(u32 *)(q+12) = 3; *(u16 *)(q+16) = 0x11; *(u16 *)(q+18) = 0x12; *(u16 *)(q+20) = 0x13; }
+            }
+            static u8 r[256];
+            for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+            int rc = p_send(nas, 0x37, q, 80, r, sizeof(r), 8000);
+            wr("D.set rc="); wh((unsigned long)rc);
+            whex("D.resp", r, 64);
+        }
+    } else if (cmd[0] == 'F') {
+        /* NAS set_syspref: mode (u16@28 valid@24) + band_pref (u64@40 valid@32).
+           cmd: "F <mode_hex> h<bandmask_hex>" */
+        extern char nas_qmi_idl_service_object_v01[];
+        static qmi_service_info nsvc[4];
+        void *nas = 0; unsigned int nnum = 0;
+        int nrc = p_gs(nas_qmi_idl_service_object_v01, 0, 0, &nnum);
+        if (nrc == 0 && nnum >= 1) {
+            unsigned int cap = 4, nout = 0;
+            p_gs(nas_qmi_idl_service_object_v01, nsvc, &cap, &nout);
+            nrc = p_init(&nsvc[0], nas_qmi_idl_service_object_v01, 0, 0, 0, &nas);
+        }
+        if (nas) {
+            const char *p = cmd + 1; unsigned mode = 0; unsigned long long mask = 0;
+            while (*p == ' ') p++;
+            while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { unsigned d = (*p <= '9') ? (*p - '0') : (*p - 'a' + 10); mode = mode * 16 + d; p++; }
+            while (*p == ' ') p++;
+            if (p[0] == 'h') { p++; while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { unsigned d = (*p <= '9') ? (*p - '0') : (*p - 'a' + 10); mask = mask * 16 + d; p++; } }
+            static u8 q[376];
+            for (int i = 0; i < 376; i++) q[i] = 0;
+            q[24] = 1; *(u16 *)(q + 28) = (u16)mode;
+            q[32] = 1; *(u64 *)(q + 40) = mask;
+            static u8 r[64];
+            for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+            int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
+            wr("F.set rc="); wh((unsigned long)rc);
+            whex("F.resp", r, 12);
+        }
+    } else if (cmd[0] == 'E') {
+        /* NAS set_syspref: ТОЛЬКО band_pref (TLV 0x15, valid@32, u64@40), без mode */
+        extern char nas_qmi_idl_service_object_v01[];
+        static qmi_service_info nsvc[4];
+        void *nas = 0; unsigned int nnum = 0;
+        int nrc = p_gs(nas_qmi_idl_service_object_v01, 0, 0, &nnum);
+        if (nrc == 0 && nnum >= 1) {
+            unsigned int cap = 4, nout = 0;
+            p_gs(nas_qmi_idl_service_object_v01, nsvc, &cap, &nout);
+            nrc = p_init(&nsvc[0], nas_qmi_idl_service_object_v01, 0, 0, 0, &nas);
+        }
+        if (nas) {
+            unsigned long long mask = 0;
+            { const char *p = cmd + 1; while (*p == ' ') p++;
+              if (p[0] == 'h') { p++; while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { unsigned d = (*p <= '9') ? (*p - '0') : (*p - 'a' + 10); mask = mask * 16 + d; p++; } } }
+            static u8 q[376];
+            for (int i = 0; i < 376; i++) q[i] = 0;
+            q[32] = 1; *(u64 *)(q + 40) = mask;
+            static u8 r[64];
+            for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+            int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
+            wr("E.set rc="); wh((unsigned long)rc);
+            whex("E.resp", r, 12);
+        }
+    } else if (cmd[0] == 'C') {
+        /* NAS set_syspref (0x33): ТОЛЬКО lte_band (TLV 0x12, valid@6, u64@8) */
+        extern char nas_qmi_idl_service_object_v01[];
+        static qmi_service_info nsvc[4];
+        void *nas = 0; unsigned int nnum = 0;
+        int nrc = p_gs(nas_qmi_idl_service_object_v01, 0, 0, &nnum);
+        if (nrc == 0 && nnum >= 1) {
+            unsigned int cap = 4, nout = 0;
+            p_gs(nas_qmi_idl_service_object_v01, nsvc, &cap, &nout);
+            nrc = p_init(&nsvc[0], nas_qmi_idl_service_object_v01, 0, 0, 0, &nas);
+        }
+        if (nas) {
+            unsigned long long mask = 0;
+            { const char *p = cmd + 1; while (*p == ' ') p++;
+              if (p[0] == 'h') { p++; while ((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')) { unsigned d = (*p <= '9') ? (*p - '0') : (*p - 'a' + 10); mask = mask * 16 + d; p++; } } }
+            static u8 q[376];
+            for (int i = 0; i < 376; i++) q[i] = 0;
+            q[6] = 1; *(u64 *)(q + 8) = mask;
+            static u8 r[128];
+            for (unsigned i = 0; i < sizeof(r); i++) r[i] = 0;
+            int rc = p_send(nas, 0x33, q, 376, r, sizeof(r), 8000);
+            wr("C.set rc="); wh((unsigned long)rc);
+            whex("C.resp", r, 16);
+        }
     } else if (cmd[0] == 'B') {
         /* NAS set_syspref (0x33) 376B: mode_pref valid@24 u16@28=0x3f, band_pref valid@32 u64@40=mask */
         extern char nas_qmi_idl_service_object_v01[];
