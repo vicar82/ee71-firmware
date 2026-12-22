@@ -75,3 +75,32 @@ H3G и др.: 0x0a = `07 00 1f 00` (0x1f = все режимы) или `06 00 0d
 4. `a` (0x25 {type=1,id}) → result=0? Иначе `b`/`c`/`e`.
 5. Проверка: CFUN-цикл → mode_pref держится не-LTE-only, COPS act=2 (UTRAN),
    USSD. Откат: удалить конфиг (delete-кандидат) или выбрать default.
+
+---
+
+## Сессия 3 (2026-12-22, live): PDC LOAD = тупик; NV10/NV352 = рабочий путь
+
+### PDC LOAD не работает на этой прошивке
+- Инфраструктура: ind_cb в qmi_client_init + атомарная печать (rx-поток!);
+  сквозная команда `T` (indreg→load→sleep60→activate→sleep12→list→getsel).
+- Сырой MCFG-сегмент (наш blob, мусор, type 0/1): **единый быстрый отказ —
+  IND 0x26 result=0x5a** (90), не зависит от содержимого.
+- ELF-обёртка (наш blob в mbn lg) и сам настоящий lg_k10_eu_ee.mbn (24КБ):
+  **тишина 60с** — load не завершается (вероятно мёртвый config-bank /
+  verification path; прошивка использует legacy mcfg, PDC вестигиален).
+- ACTIVATE (0x25, result=0 sync) → IND 0x25 result=0x29; GET_SELECTED IND=0x10;
+  LIST IND=0 с 0 конфигов — **конфиг-банк пуст и не пополняется**.
+- Вывод: PDC-канал обхода не существует на 00028874. Не тратить время дальше.
+
+### Революционный поворот: NV 10 и NV 352 через DIAG с хоста
+- DIAG NV-read работает с хоста в композиции 9084 (инструмент /tmp/nv_rw.py,
+  фрейминг из ee71-efs2.py; read=0x26 write=0x27 + nv u16 + 128 байт).
+- **NV 10 (DigitalAnalogModePreference) = 00 04** — битовая маска RAT
+  (0x04=LTE only; H3G=0x1f все; EE-конфиг mcfg содержит 00 04 00). Это и есть
+  «LTE must be present» на уровне NV.
+- **NV 352 (ServiceDomainPreference) = 00 02** (PS only).
+- Записано: **NV10 = 00 07 (GSM+WCDMA+LTE), NV352 = 00 03 (CS+PS)** —
+  read-back подтвердил. /jrdcfg/restore пуст (restore-механизм неактивен).
+- После перезагрузки: mode_pref QMI = 0x3f (как было; маска QMI не зеркалит
+  NV10 бит-в-бит), set mode 2 (WCDMA-only) через qnasvc k h02 → result=0.
+- Проверяется: camping UTRAN / USSD / валидатор 040701 в webui.
