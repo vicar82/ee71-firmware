@@ -247,3 +247,26 @@ b13 EE71 кусками MW70, начать с config-подобных (маск�
    (не подписан!) вместо модема. НЕ ПРОВЕРЕНО толком для 3G.
 4. UE-capability NV-контейнеры (частично проверено 24.12 — валидатор читает
    b13-маски, но их смена не даёт 3G).
+
+## Сессия 2026-12-26 (core_app/QMI band_pref) — ВЕРДИКТ: runtime-путь закрыт
+
+Пересборка qnasvc: zig cc -target arm-linux-musleabihf -shared qnasvc.c
+-L<dir> -l:libqmi_cci.so.1 -l:libqmiservices.so.1 + сброс e_flags 0x400/0x200.
+Команда 'h' ('h1' = только band): set_syspref 0x33 с band_pref (GSM/WCDMA,
+valid@0x0E, u64@0x10 по зеркалу GET-структуры).
+
+РЕЗУЛЬТАТ: wset rc=0 (доставлено), result=0x1 MALFORMED_MESSAGE — на ОБОИХ
+вариантах (band+mode, band only). Старая NAS set_syspref НЕ ПОДДЕРЖИВАЕТ
+band_pref TLV — поле read-only (источник: NV/mcfg на старте). lte_band_pref
+декоративен (ранее), band_pref нельзя писать.
+
+ИТОГ ВСЕХ 3G-СЕССИЙ (финальный):
+- Скан модема: LTE-only. AT-форс 2G/3G: ERROR. mode_pref=0x3f открыт.
+- b12 mcfg-таблица: LTE-зеркала, не вратарь. b13 маски: декоративны.
+- b13 трансплант: version-coupled вис. band_pref QMI: read-only.
+- Вратарь — RF-capability таблицы в КОДЕ модема (build-time), подписаны.
+Патч возможен только через RE кода + кузницу (недели) либо утечку исходников
+3G-SKU того же билда. Гипотеза core_app опровергнута окончательно
+(16.12 для reassert + 26.12 для band_pref write).
+
+Тема 3G закрыта как RF-config-locked. Роутер в стоке, Мегафон LTE.
