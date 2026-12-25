@@ -120,3 +120,34 @@ LTE работает (после power-cycle), set 3G-only rc=0 (QuRT-блок �
 а не на этапе валидации pref'ов.
 
 ОБРАЗ v3: ee71/NON-HLOS-patch3g-v3.ubi (b10 == MW70 byte-exact)
+
+## 2026-12-25 (вечер): восстановление после MW70-full прошивки (boot-loop)
+
+Попытка прошить ВЕСЬ modem-образ MW70 → boot-loop (все LED 10с → тухнут).
+Ядро паникует при старте чужого модема. Роутер жив, вход в recovery есть.
+
+СТАТУС: роутер в recovery (1BBB:F000, LED по кругу). Загрузчик (aboot/fastboot) цел.
+Композиции: F000 (recovery MSC) стабилен; comp 9 через SCSI ОДИН раз дал EDL
+(1BBB:007A), повторно не воспроизводится (зависание pyusb на set_configuration).
+
+ПЛАН ВОССТАНОВЛЕНИЯ (с мака, без Windows):
+1. Роутер в recovery, USB к маку
+2. sudo python scsi_switch.py 9 (или /tmp/edl_hunt.py — он сам шлёт comp 9
+   и ловит 007a) — попытки до появления 1BBB:007A
+3. При появлении 007A — ee71_edl.py: NPRG9x45.mbn + program:mtd7_modem.bin:0x1800000:0x3440000
+   (адрес modem-раздела посчитан из /proc/mtd: 0x1800000, размер 0x3440000)
+4. Если EDL не ловится: QEMU-путь (готовый набросок в /tmp/qemu-vm + /tmp/pty_io.py):
+   qemu-system-aarch64 с Debian installer, usb-host F000 — нужен detach драйвера
+   на хосте перед device_add (sudo, pyusb detach_kernel_driver)
+5. Запасной: разборка + тестпоинт EDL
+
+ИНСТРУМЕНТЫ ГОТОВЫ: ee71_edl.py, NPRG9x45.mbn, dumps-intermediate/mtd7_modem.bin (сток),
+/tmp/edl_hunt.py, /tmp/qemu-vm/{vmlinuz,initrd.gz}, /tmp/pty_io.py
+   patch3g v3 лежит отдельно, не трогать.
+
+ИТОГ (тем же вечером): ВОССТАНОВЛЕНО полностью с мака через EDL streaming
+(nandprg). NPRG9x45 — НЕ firehose, а legacy streaming-программер; QFIL-путь
+с ним молчит. Рабочая процедура: docs/research/edl-macos-unbrick/
+(UNBRICK-EDL-MACOS.md + stream_write.py/stream_tail.py).
+Записано 99.5% раздела (~101с), роутер загрузился и зарегистрировался в сети
+без дозаписи хвоста (обрыв на 0x3400400 некритичен).
