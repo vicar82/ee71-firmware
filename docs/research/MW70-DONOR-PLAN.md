@@ -151,3 +151,31 @@ LTE работает (после power-cycle), set 3G-only rc=0 (QuRT-блок �
 (UNBRICK-EDL-MACOS.md + stream_write.py/stream_tail.py).
 Записано 99.5% раздела (~101с), роутер загрузился и зарегистрировался в сети
 без дозаписи хвоста (обрыв на 0x3400400 некритичен).
+
+## Сессия 2026-12-25 (ночь): mcfg-таблица закрыта, scan = LTE-only
+
+1. mcfg-таблица (modem.b12 @0x4599e0, 8 слотов) декодирована полностью
+   (docs/research/mcfg-table-b12/mcfg_table_diff.py). Активный слот = #7 у
+   ОБОИХ (main value == реальный LTE-набор: EE71 0x080045 {B1,B3,B7,B20},
+   MW70 0x0800c5 {B1,B3,B7,B8,B20}). В активном слоте sub-записей GSM/WCDMA
+   (0x3b2/0xb8a) НЕТ у обоих устройств → таблица НЕ вратарь 3G. СЛЕД ЗАКРЫТ.
+2. qnasvc.so (QMI shim) заработал после патча e_flags (сброс 0x400 hard-float;
+   роутер soft-float; patch.py чистит только 0x200 — обновить patch.py!).
+   Команда 'i' = полный дамп GET-ответа. Рецепт:
+   scp qnasvc.so libqmi_*.so.1 → /tmp; printf 'i\n' > /tmp/qnasvc.cmd;
+   LD_PRELOAD=/tmp/qnasvc.so timeout 8 qmi_test_service_clnt_test_0000
+3. NAS Get System Selection Preference (0x34) на стоке EE71:
+   mode_pref = 0x3f (ВСЕ RAT разрешены, включая GSM+WCDMA!) — ворота mode-pref
+   ОТКРЫТЫ. lte_band_pref = 1 (декоративно, известно). band_pref @0x10 не
+   декодирован однозначно (похоже на аптайм-таймстамп; struct shim'а устарел).
+4. РЕШАЮЩИЙ ФАКТ: AT+COPS=? (через exec 3<>/dev/smd7) нашёл все 5 PLMN РФ
+   ТОЛЬКО с AcT=7 (E-UTRAN). 2G/3G-сети в скане отсутствуют полностью →
+   модем сканирует исключительно LTE. Инвентарь band'ов 2G/3G пуст.
+   ВЫВОД: блок НЕ в mode-pref и НЕ в mcfg-таблице, а в band-capability
+   (b13/RFNV band-class items) — соответствует diff b13 (12.4%).
+5. DIAG NV-read через /dev/smd8 с пользователя не работает (smd8 съедается
+   ядерным DIAG-мостом). Обход: либо USB-comp с diag (recovery→comp 9/26),
+   либо QMI-only путь.
+
+СЛЕДУЮЩИЙ ШАГ: парсить diff b13 по NV-item ID (band-class enable items),
+искать записи, зануляющие WCDMA/GSM band set.
