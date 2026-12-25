@@ -197,3 +197,28 @@ LTE работает (после power-cycle), set 3G-only rc=0 (QuRT-блок �
 СЛЕДУЮЩИЙ ШАГ (выбор):
 A. RFNV-item decode diff-регионов b13 (таблицы item ID → WCDMA band enables)
 B. Диагностическая трансплантация b13 MW70 (sign → flash → проверка 3G/LTE)
+
+## Сессия 2026-12-25 (ночь, B-трансплантация b13): НЕУДАЧА, откат выполнен
+
+ЭКСПЕРИМЕНТ: modem.b13 MW70 (37c5e6ef04e9) → дерево v3 (test-signed), mdt
+пересобран (sha256 MW70 b13 в слоте @0x61c), UBI собран в lima VM (44 826 624 Б,
+md5 f9bc48fc51a8). Прошит fastboot'ом.
+
+РЕЗУЛЬТАТ:
+- MBA ПРИНЯЛА образ (подпись кузницы на b13 работает! -19 не было)
+- Ядра загрузились: "MBA boot done" + "Brought out of reset"
+- НО: "subsys-restart: wait_for_err_ready(): [modem]: Error ready timed out"
+  → QuRT/модемное ПО EE71 висит при инициализации с чужим b13 → цикл рестартов
+- ВЫВОД: b13 version-coupled с остальными сегментами (таблицы/счётчики/калибр.),
+  целиком менять нельзя. Малые правки в известной маск-области допустимы
+  (v3 b13 с патчем 0x216902 работал).
+- Откат на v1.5 stock выполнен, роутер здоров (beeline LTE, auto).
+
+АКТИВ: transplant-build/NON-HLOS-transplant.ubi (md5 f9bc48fc), дерево
+/tmp/transplant. Рецепт сборки: v3extract tree → b13 swap → mbn_repack2.build
+→ mkfs.ubifs/ubinize в lima VM (ubi).
+
+СЛЕДУЮЩИЙ ШАГ: биссектция diff-регионов b13 (72 региона, 10%) — патчить стоковый
+b13 EE71 кусками MW70, начать с config-подобных (маски @0x216900, регионы с
+гладкой структурой), калибровочные (0x2aef80..0x2e5180, 221КБ) не трогать.
+Подпись кузницы подтверждена рабочей на b13 — цикл flash-test теперь быстрый.
