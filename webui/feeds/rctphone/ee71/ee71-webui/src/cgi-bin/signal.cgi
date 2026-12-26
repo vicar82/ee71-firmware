@@ -14,7 +14,7 @@ ACTION="${ACTION#action=}"
 
 # action=ca отдаётся из кэша; реальный AT-опрос — только через action=capoll (cron-поллер)
 if [ "$ACTION" = "ca" ]; then
-    if [ -f /cache/logs/ca.json ]; then cat /cache/logs/ca.json; else
+    if [ -f /var/volatile/log/ca.json ]; then cat /var/volatile/log/ca.json; else
         printf "{"cells":[],"bands":[],"ca":false,"stale":true}"; fi
     exit 0
 fi
