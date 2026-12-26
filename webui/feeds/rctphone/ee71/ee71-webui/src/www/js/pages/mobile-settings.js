@@ -114,16 +114,13 @@
         });
     }
 
-    // NetworkMode enum: the generic table is [0 auto, 1 2G, 2 3G, 3 4G]. The
-    // stock EE UI override exposes only [auto, 4G] — and that turns out to be
-    // honest, not lazy: the vendor API rejects 2/3 with 040701 ("Invalid
-    // network mode"), the allowed list comes from the modem (operator/mcfg
-    // config), and that config reasserts system selection over any QMI write
-    // (verified: runtime mode/band writes accepted but ignored; cold boot with
-    // written mode — ignored; offline CFUN dance with an empty LTE band pref —
-    // reasserted, modem camps LTE again). So 3G cannot be forced while LTE is
-    // present; in auto the modem falls to 3G by itself when LTE is absent.
-    // USSD therefore only works where there is no LTE coverage.
+    // NetworkMode enum, from the EE-specific override the stock SPA applies to
+    // this device (build.formatted.js:32211 —  the same block that sets
+    // titleName = "4GEE WiFi Mini"). The generic table is
+    // [0 auto, 1 2G, 2 3G, 3 4G]; on the EE71 the override cuts it to the two
+    // values below, so 2G-only and 3G-only are not offered. The previous option
+    // list used strings ('auto', '0302', '03', ...) that match nothing the API
+    // returns, which is why a 4G-only device always rendered as "Auto".
     var NETWORK_MODES = [
         ['0', 'Auto'],
         ['3', '4G only (LTE)']
@@ -174,9 +171,6 @@
                             (NETWORK_MODE_VALUES.indexOf(currentMode) === -1 ?
                                 '<option value="' + escHtml(currentMode) + '" selected>Unknown (' + escHtml(currentMode) + ')</option>' : '') +
                         '</select>' +
-                    '</div>' +
-                    '<div class="form-actions">' +
-                        '<button class="btn-primary" ' + actionAttr('msetSetMode') + '>Apply</button>' +
                     '</div>' +
                 '</div>' +
 

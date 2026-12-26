@@ -519,6 +519,7 @@ var App = (function() {
         { id: 'firewall',     icon: 'ic-firewall',   label: 'Firewall' },
         { id: 'upnp',         icon: 'ic-network',    label: 'UPnP' },
         { id: 'ttl-fix',      icon: 'ic-firewall',   label: 'TTL Fix' },
+        { id: 'vpn',          icon: 'ic-vpn',        label: 'VPN' },
         { id: 'diagnostics',  icon: 'ic-diag',       label: 'Diagnostics' },
         { id: 'power',      icon: 'ic-power',      label: 'Power' },
         { id: 'speedtest',    icon: 'ic-speedtest',  label: 'Speed Test' },
@@ -530,9 +531,9 @@ var App = (function() {
 
     var NAV_GROUPS = [
         { label: 'STATUS',   icon: 'ic-dashboard', items: ['dashboard', 'clients', 'power'] },
-        { label: 'MOBILE',   icon: 'ic-mobile',    items: ['connection', 'apn', 'sms', 'mobile-settings', 'bands'] },
+        { label: 'MOBILE',   icon: 'ic-mobile',    items: ['connection', 'sms', 'mobile-settings', 'bands'] },
         { label: 'NETWORK',  icon: 'ic-wifi',      items: ['wifi', 'lan', 'firewall', 'upnp', 'ttl-fix'] },
-        { label: 'SYSTEM',   icon: 'ic-settings',  items: ['diagnostics', 'speedtest', 'at-terminal', 'settings', 'ssh', 'backup', 'about'] },
+        { label: 'SYSTEM',   icon: 'ic-settings',  items: ['diagnostics', 'speedtest', 'settings', 'ssh', 'backup', 'about'] },
     ];
 
     var _navItemMap = {};
@@ -664,6 +665,20 @@ var App = (function() {
                     elWifi.classList.toggle('sb-dim', !wifiOn);
                     elWifi.classList.toggle('sb-on', wifiOn);
                 }
+            }
+        }).catch(function() {});
+
+        // VPN status (CGI, requires auth — skip if not logged in to avoid 302 reload)
+        if (!API.isLoggedIn()) return;
+        Promise.all([
+            API.cgiGet('wireguard.cgi', { action: 'status' }).catch(function() { return {}; }),
+            API.cgiGet('amneziawg.cgi', { action: 'status' }).catch(function() { return {}; }),
+            API.cgiGet('shadowsocks.cgi', { action: 'status' }).catch(function() { return {}; }),
+        ]).then(function(vpn) {
+            var elVpn = $('#sb-vpn');
+            if (elVpn) {
+                var vpnOn = !!(vpn[0].up || vpn[1].up || vpn[2].running);
+                elVpn.classList.toggle('hidden', !vpnOn);
             }
         }).catch(function() {});
     }
@@ -802,7 +817,7 @@ var App = (function() {
     var BOTTOM_NAV_IDS = {
         dashboard: 1, clients: 1,
         connection: 1, sms: 1,
-        wifi: 1,
+        wifi: 1, vpn: 1,
         settings: 1, speedtest: 1, about: 1
     };
 
