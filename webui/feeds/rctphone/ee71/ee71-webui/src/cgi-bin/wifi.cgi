@@ -157,6 +157,11 @@ esac
 case "$ACTION" in
 
 status)
+    # Текущая ширина канала (0=auto, 1=20, 2=40, 3=80) — read-only из DB.
+    BW_2G=$(db_get 2GBandwidth 2>/dev/null); BW_2G=${BW_2G:-0}
+    BW_5G=$(db_get 5GBandwidth 2>/dev/null); BW_5G=${BW_5G:-0}
+    case "$BW_2G" in ''|*[!0-9]*) BW_2G=0 ;; esac
+    case "$BW_5G" in ''|*[!0-9]*) BW_5G=0 ;; esac
     # Band summary. qcmap_wifi_ctl assumes "wlan0 is always 2.4 GHz and
     # 5 GHz is the guest AP" and reports conf_2g from that model. Devices
     # whose primary AP runs on 5 GHz (WlanMode=AP, hostapd hw_mode=a) then
@@ -176,7 +181,8 @@ status)
         if [ -n "$OUTPUT" ]; then
             printf '%s' "$OUTPUT" | jq -c \
                 --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
-                '. + {conf_2g:$c2g, conf_5g:$c5g}' 2>/dev/null \
+                --argjson bw2g "$BW_2G" --argjson bw5g "$BW_5G" \
+                '. + {conf_2g:$c2g, conf_5g:$c5g, bw_2g:$bw2g, bw_5g:$bw5g}' 2>/dev/null \
                 || printf '%s\n' "$OUTPUT"
         else
             json_err "qcmap_wifi_ctl status gave no answer within ${WIFI_STATUS_TIMEOUT}s"
@@ -186,7 +192,8 @@ status)
         ps w 2>/dev/null | grep 'hostapd.*hostapd\.conf' | grep -qv grep && W0=true
         jq -n --argjson wlan0 "$W0" --argjson wlan1 "$W1RUN" \
             --argjson c2g "$CONF2G" --argjson c5g "$CONF5G" \
-            '{"wlan0":$wlan0,"wlan1":$wlan1,"conf_2g":$c2g,"conf_5g":$c5g}'
+            --argjson bw2g "$BW_2G" --argjson bw5g "$BW_5G" \
+            '{"wlan0":$wlan0,"wlan1":$wlan1,"conf_2g":$c2g,"conf_5g":$c5g,"bw_2g":$bw2g,"bw_5g":$bw5g}'
     fi
     ;;
 

@@ -53,6 +53,20 @@
     function _currentSec() {
         return (_settings && _settings.WlanAuthMode) || 'WPA2-PSK';
     }
+    // Ширина канала из wifi.cgi status (0=auto, 1=20, 2=40, 3=80 МГц)
+    function _currentBw() {
+        var st = _cgiStatus || {};
+        return _band === '2g' ? (parseInt(st.bw_2g, 10) || 0) : (parseInt(st.bw_5g, 10) || 0);
+    }
+    function _bwOptions(band, current) {
+        var opts = band === '2g'
+            ? [[1, '20 MHz'], [2, '40 MHz']]
+            : [[1, '20 MHz'], [2, '40 MHz'], [3, '80 MHz']];
+        var eff = current === 1 ? 1 : (band === '5g' && current === 3 ? 3 : 2);
+        return opts.map(function(o) {
+            return '<option value="' + o[0] + '"' + (eff === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('');
+    }
 
     function _render() {
         var card = $('#wifi-ap-card');
@@ -83,6 +97,10 @@
                     '<label>Защита</label>' +
                     '<select id="w-sec">' + _secOptions(_currentSec()) + '</select>' +
                 '</div>' +
+                '<div class="float-field">' +
+                    '<label>Ширина канала</label>' +
+                    '<select id="w-bw">' + _bwOptions(_band, _currentBw()) + '</select>' +
+                '</div>' +
                 '<div class="form-actions">' +
                     '<button class="btn-primary" id="w-save">Сохранить</button>' +
                     '<span id="w-msg" class="text-small" style="margin-left:.6rem"></span>' +
@@ -104,10 +122,11 @@
         radios.forEach(function(r) {
             r.addEventListener('change', function() {
                 _band = this.value;
-                var ssidEl = $('#w-ssid'), passEl = $('#w-pass'), secEl = $('#w-sec');
+                var ssidEl = $('#w-ssid'), passEl = $('#w-pass'), secEl = $('#w-sec'), bwEl = $('#w-bw');
                 if (ssidEl) ssidEl.value = _currentSsid();
                 if (passEl) passEl.value = _currentPass();
                 if (secEl) secEl.innerHTML = _secOptions(_currentSec());
+                if (bwEl) bwEl.innerHTML = _bwOptions(_band, _currentBw());
             });
         });
     }
@@ -130,7 +149,9 @@
         }
 
         var secNum = SEC_REV[sec] != null ? SEC_REV[sec] : 3;
-        var apOn = { ApStatus: 1, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32 };
+        var bw = parseInt((($('#w-bw') || {}).value) || '2', 10);
+        if (bw !== 1 && bw !== 2 && bw !== 3) bw = 2;
+        var apOn = { ApStatus: 1, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
         var apOff = { ApStatus: 0, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32 };
         // Одинаковый SSID/пароль в обоих диапазонах — чтобы смена band'а сохраняла имя сети.
         var params = band === '2g'
