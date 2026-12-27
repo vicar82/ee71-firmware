@@ -109,7 +109,7 @@
     function _setFactoryReset() {
         App.confirmDialog(
             'A factory reset erases every setting on this device - WiFi names and passwords, APN profiles, ' +
-            'firewall and port forwarding rules, VPN configuration and the admin password - and restores the ' +
+            'firewall and port forwarding rules and the admin password - and restores the ' +
             'stock firmware defaults.\n\nThis cannot be undone.',
             function() {
                 // Second gate, kept deliberately: this is the most destructive

@@ -224,7 +224,7 @@
             return;
         }
         App.confirmDialog(
-            'Importing overwrites the current WiFi, network, firewall, VPN and system settings with the ' +
+            'Importing overwrites the current WiFi, network, firewall and system settings with the ' +
             'contents of this file. Export the current configuration first if you might want it back.',
             function() { _doImport(_backupData, result); },
             null,

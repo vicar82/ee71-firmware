@@ -61,10 +61,6 @@
     function _currentSsid() {
         var s = _settings || {};
         var v = _band === '2g' ? (s.WlanSSID || '') : (s.WlanSSID_5G || '');
-        var other = _band === '2g' ? (s.WlanSSID_5G || '') : (s.WlanSSID || '');
-        // Одинаковое имя в обоих диапазонах (наследие «одна сеть») — неоднозначно,
-        // показываем дефолт текущего диапазона; следующий save всё разведёт.
-        if (v && other && v === other) v = '';
         return v || DEFAULT_SSID[_band];
     }
     function _currentPass() {
@@ -181,16 +177,8 @@
         var secNum = SEC_REV[sec] != null ? SEC_REV[sec] : 3;
         var bw = parseInt((($('#w-bw') || {}).value) || '2', 10);
         if (bw !== 1 && bw !== 2 && bw !== 3) bw = 2;
-        // SSID выключенного диапазона — его собственное сохранённое имя или его
-        // дефолт (не дублируем имя активного): per-band имена, как в ТЗ.
-        var s = _settings || {};
-        var otherDefault = DEFAULT_SSID[band === '2g' ? '5g' : '2g'];
-        var otherStored = band === '2g' ? (s.WlanSSID_5G || '') : (s.WlanSSID || '');
-        // Сохранённое имя выключенного диапазона берём только если оно отлично
-        // от имени активного (иначе это дубль — ставим дефолт диапазона).
-        var otherSsid = (otherStored && otherStored !== ssid) ? otherStored : otherDefault;
         var apOn = { ApStatus: 1, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
-        var apOff = { ApStatus: 0, Ssid: otherSsid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
+        var apOff = { ApStatus: 0, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
         // Одинаковый SSID/пароль в обоих диапазонах — чтобы смена band'а сохраняла имя сети.
         var params = band === '2g'
             ? { action: 'apply', mode: '2g', AP2G: apOn, AP5G: apOff, AP2G_guest: { ApStatus: 0 }, AP5G_guest: { ApStatus: 0 } }
