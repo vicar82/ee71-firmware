@@ -233,12 +233,11 @@ apply)
     MODE=$(normalize_mode)
     if [ -n "$MODE" ]; then
         case "$MODE" in
-            2g|dual) ;;
-            5g)
-                echo '{"error":"mode 5g is not supported: it would put two 5 GHz APs on one radio. The device is always dual-band (AP-AP); use dual, or 2g to switch 5 GHz off."}'
-                exit 0
-                ;;
-            *) echo '{"error":"Invalid mode (use 2g/dual)"}'; exit 0 ;;
+            # 5g = band-switch: wlan0 переезжает на 5 GHz, 2.4 выключается.
+            # Проверено на железе (v1.6, коммит 64f80e0f); запрет 5g был
+            # привнесён позднейшим dual-card рерайтом, откатываем.
+            2g|5g|dual) ;;
+            *) echo '{"error":"Invalid mode (use 2g/5g/dual)"}'; exit 0 ;;
         esac
         BODY=$(printf '%s' "$BODY" | jq -c --arg mode "$MODE" '. + {mode:$mode}')
         # Fold the mode's ApStatus flags in so core_app — not this script —
