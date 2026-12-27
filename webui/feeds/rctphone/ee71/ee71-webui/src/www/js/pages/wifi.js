@@ -8,7 +8,8 @@
 
     var _settings = null;   // GetWlanSettings
     var _cgiStatus = null;  // wifi.cgi status (conf_2g/conf_5g/wlan_mode)
-    var _band = '5g';       // текущий выбранный диапазон
+    var _band = '5g';       // выбранный в UI диапазон
+    var _activeBand = '';   // диапазон, который реально работает (на момент загрузки)
 
     function renderWifi(container) {
         container.innerHTML =
@@ -44,6 +45,7 @@
             } else {
                 _band = s2.ApStatus ? '2g' : '5g';
             }
+            _activeBand = _band;
             _render();
         }).catch(function(e) {
             var c = $('#wifi-ap-card');
@@ -110,9 +112,9 @@
                 '<p class="text-small text-muted">Одна сеть Wi-Fi. Выберите диапазон — роутер работает на нём одном (одновременно 2.4+5 не поддерживаются).</p>' +
                 '<div class="radio-row">' +
                     '<span class="radio-label">Диапазон</span>' +
-                    '<label class="radio-opt"><input type="radio" name="wifi-band" value="2g"' + (_band === '2g' ? ' checked' : '') + '> 2.4 GHz</label>' +
-                    '<label class="radio-opt"><input type="radio" name="wifi-band" value="5g"' + (_band === '5g' ? ' checked' : '') + '> 5 GHz</label>' +
-                    '<span class="text-small text-muted" id="wifi-band-state">' + (_band === '2g' ? ((_settings.AP2G && _settings.AP2G.ApStatus) ? 'AP активна' : 'выключена') : ((_settings.AP5G && _settings.AP5G.ApStatus) ? 'AP активна' : 'выключена')) + '</span>' +
+                    '<label class="radio-opt"' + (_activeBand === '2g' ? ' style="font-weight:600"' : '') + '><input type="radio" name="wifi-band" value="2g"' + (_band === '2g' ? ' checked' : '') + '> 2.4 GHz' + (_activeBand === '2g' ? ' &#9679;' : '') + '</label>' +
+                    '<label class="radio-opt"' + (_activeBand === '5g' ? ' style="font-weight:600"' : '') + '><input type="radio" name="wifi-band" value="5g"' + (_band === '5g' ? ' checked' : '') + '> 5 GHz' + (_activeBand === '5g' ? ' &#9679;' : '') + '</label>' +
+                    '<span class="text-small text-muted">Работает сейчас: <b>' + (_activeBand === '2g' ? '2.4' : '5') + ' GHz</b></span>' +
                 '</div>' +
                 '<div class="float-field">' +
                     '<label>Имя сети (SSID)</label>' +
@@ -151,15 +153,11 @@
         var radios = document.querySelectorAll('input[name="wifi-band"]');
         radios.forEach(function(r) {
             r.addEventListener('change', function() {
-                var prev = _band;
                 _band = this.value;
                 var ssidEl = $('#w-ssid'), passEl = $('#w-pass'), secEl = $('#w-sec'), bwEl = $('#w-bw');
-                if (ssidEl) {
-                    var cur = (ssidEl.value || '').trim();
-                    // Пустое или дефолт чужого диапазона -> дефолт текущего;
-                    // пользовательский SSID не трогаем.
-                    if (!cur || cur === DEFAULT_SSID[prev]) ssidEl.value = _currentSsid();
-                }
+                // Форма показывает ВЫБРАННЫЙ диапазон: поля переключаются всегда,
+                // внесённый вручную текст сбрасывается (детерминированное поведение).
+                if (ssidEl) ssidEl.value = _currentSsid();
                 if (passEl) passEl.value = _currentPass();
                 if (secEl) secEl.innerHTML = _secOptions(_currentSec());
                 if (bwEl) bwEl.innerHTML = _bwOptions(_band, _currentBw());
