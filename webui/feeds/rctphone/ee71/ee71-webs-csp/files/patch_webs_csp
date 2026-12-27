@@ -16,8 +16,12 @@
 # New: default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;frame-src *;img-src *
 
 WEBS_BIN="/usr/oem/webs"
-CSP_OLD="default-src 'self';frame-src https:;style-src 'self' data:;img-src 'self' data:"
-CSP_NEW="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;frame-src *;img-src *  "
+# Строка из реального бинарника июль-2024 (frame-src отсутствует, есть font-src).
+# Замена РОВНО той же длины (sed по бинарнику). script-src наследует default-src
+# 'self' — скрипты остаются same-origin, чиним только inline-стили (страницы их
+# используют массово; иначе сотни CSP-нарушений в консоли и битая динамика).
+CSP_OLD="default-src 'self';style-src 'self' data:;img-src 'self' data:;font-src 'self' data:"
+CSP_NEW="default-src 'self';style-src 'unsafe-inline' 'self' data:;img-src * data:;font-src *"
 TESTREQ_OLD='{"jsonrpc":"2.0","method":"TestRequest","params":null,"id":"99.99"}'
 TESTREQ_NEW='{"jsonrpc":"2.0","method":"TestRequest","params":null,"id":"99.9"} '
 

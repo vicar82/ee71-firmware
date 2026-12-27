@@ -7,23 +7,6 @@
             '<h2>SSH</h2>' +
             '<div id="ssh-content"><div class="card"><div class="page-loading"><div class="spinner"></div> Loading...</div></div></div>';
         _loadSSH();
-            var pwt = el.querySelector('#ssh-pw-toggle');
-            if (pwt) pwt.addEventListener('click', function() {
-                var disable = s.password_auth !== false;
-                App.confirmDialog(
-                    disable
-                        ? 'Вход по паролю будет ОТКЛЮЧЁН. SSH будет принимать только ключи из списка ниже. Убедись, что твой ключ работает (проверь в новой сессии), прежде чем закрывать текущую.'
-                        : 'Вход по паролю будет включён.',
-                    function() {
-                        API.cgiPost('ssh.cgi', { action: 'pwauth', password: !disable }).then(function() {
-                            _loadSSH();
-                        }).catch(function(e) { alert(App.errorText(e)); });
-                    },
-                    null,
-                    { title: 'SSH-аутентификация', confirmText: disable ? 'Отключить пароль' : 'Включить пароль', danger: disable }
-                );
-            });
-
     }
 
     function _loadSSH() {
@@ -73,6 +56,23 @@
                     '</div>' +
                     '<button id="ssh-add-btn" ' + actionAttr('sshAddKey') + '>Add Key</button>' +
                 '</div>';
+
+            var pwt = $('#ssh-pw-toggle');
+            if (pwt) pwt.addEventListener('click', function() {
+                var disable = s.password_auth !== false;
+                App.confirmDialog(
+                    disable
+                        ? 'Вход по паролю будет ОТКЛЮЧЁН. SSH будет принимать только ключи из списка ниже. Убедись, что твой ключ работает (проверь в новой сессии), прежде чем закрывать текущую.'
+                        : 'Вход по паролю будет включён.',
+                    function() {
+                        API.cgiPost('ssh.cgi', { action: 'pwauth', password: !disable }).then(function() {
+                            _loadSSH();
+                        }).catch(function(e) { alert(App.errorText(e)); });
+                    },
+                    null,
+                    { title: 'SSH-аутентификация', confirmText: disable ? 'Отключить пароль' : 'Включить пароль', danger: disable }
+                );
+            });
         }).catch(function() {
             el = $('#ssh-content');
             if (el) el.innerHTML = '<div class="card"><p class="text-muted">Failed to load SSH status</p></div>';
