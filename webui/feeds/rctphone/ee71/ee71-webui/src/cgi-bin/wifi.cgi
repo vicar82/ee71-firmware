@@ -249,17 +249,18 @@ apply)
     OUTPUT=$(run_timeout "$WIFI_APPLY_TIMEOUT" "$WIFI_CTL" apply "$BODY" 2>&1)
     RET=$?
 
-    # core_app вписывает ht2040_coex_disable=1 в hostapd.conf для 2.4 GHz —
-    # эта сборка hostapd опцию не знает и падает, AP не поднимается.
-    # Убираем строку после каждого apply и поднимаем wlan0, если лёг.
-    if grep -q ht2040_coex_disable /etc/hostapd.conf 2>/dev/null; then
-        sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf 2>/dev/null
-        if ! pidof hostapd >/dev/null 2>&1; then
-            hostapd -B /etc/hostapd.conf -P /var/run/hostapd.pid 2>/dev/null
-            sleep 2
-            brctl addif bridge0 wlan0 2>/dev/null
-        fi
-    fi
+    # Конфиг на диске — единственная правда; гарантируем, что живой hostapd
+    # именно его и исполняет. Две причины:
+    #  1) core_app вписывает ht2040_coex_disable=1 для 2.4 GHz — эта сборка
+    #     hostapd опцию не знает и падает при старте.
+    #  2) core_app НЕ перезапускает hostapd, если процесс поднял не его
+    #     механизм (watchdog/pid-чужак): конфиг меняется, а в эфире старый.
+    sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf 2>/dev/null
+    killall hostapd 2>/dev/null
+    sleep 1
+    hostapd -B /etc/hostapd.conf -P /var/run/hostapd.pid 2>/dev/null
+    sleep 2
+    brctl addif bridge0 wlan0 2>/dev/null
 
     if [ "$RET" -eq 0 ]; then
         # qcmap_wifi_ctl prints this marker when it had to flip
