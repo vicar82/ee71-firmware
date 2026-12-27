@@ -166,13 +166,26 @@ status)
         # Buffer the output: emitting it straight through would risk a
         # partial object followed by an error object on the same stream.
         OUTPUT=$(run_timeout "$WIFI_STATUS_TIMEOUT" "$WIFI_CTL" status 2>/dev/null)
+        # Честный band из РЕАЛЬНОГО hostapd.conf: qcmap_wifi_ctl отдаёт phantom
+        # conf_2g=true (его модель «wlan0 всегда 2.4 GHz»), из-за чего UI
+        # показывал неправильный активный диапазон в 5G-режиме.
+        HW0=$(sed -n 's/^hw_mode=\(.*\)/\1/p' /etc/hostapd.conf 2>/dev/null | head -1)
+        W1RUN=false
+        ps w 2>/dev/null | grep 'hostapd.*hostapd-wlan1' | grep -qv grep && W1RUN=true
+        C2G=false; C5G=false
+        [ "$HW0" = "g" ] && C2G=true
+        { [ "$HW0" = "a" ] || [ "$W1RUN" = "true" ]; } && C5G=true
         if [ -n "$OUTPUT" ]; then
             printf '%s' "$OUTPUT" | jq -c \
                 --argjson bw2g "$BW_2G" --argjson bw5g "$BW_5G" \
-                '. + {bw_2g:$bw2g, bw_5g:$bw5g}' 2>/dev/null \
+                --argjson c2g "$C2G" --argjson c5g "$C5G" \
+                '. + {bw_2g:$bw2g, bw_5g:$bw5g, conf_2g:$c2g, conf_5g:$c5g}' 2>/dev/null \
                 || printf '%s\n' "$OUTPUT"
         else
-            json_err "qcmap_wifi_ctl status gave no answer within ${WIFI_STATUS_TIMEOUT}s"
+            jq -n --argjson wlan0 false --argjson wlan1 "$W1RUN" \
+                --argjson c2g "$C2G" --argjson c5g "$C5G" \
+                --argjson bw2g "$BW_2G" --argjson bw5g "$BW_5G" \
+                '{"wlan0":false,"wlan1":$wlan1,"conf_2g":$c2g,"conf_5g":$c5g,"bw_2g":$bw2g,"bw_5g":$bw5g}'
         fi
     else
         W0=false; W1=false
