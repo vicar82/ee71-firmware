@@ -58,9 +58,19 @@
         }).join('');
     }
 
+    // Все известные SSID (плоские + вложенные). core_app в band-switch режиме
+    // зеркалит имя активного band'а в оба поля БД — одно уникальное имя = зеркало.
+    function _allSsids(s) {
+        var set = {};
+        [s.WlanSSID, s.WlanSSID_5G, (s.AP2G || {}).Ssid, (s.AP5G || {}).Ssid].forEach(function(v) {
+            if (v) set[v] = 1;
+        });
+        return Object.keys(set);
+    }
     function _currentSsid() {
         var s = _settings || {};
-        var v = _band === '2g' ? (s.WlanSSID || '') : (s.WlanSSID_5G || '');
+        if (_allSsids(s).length <= 1) return DEFAULT_SSID[_band];
+        var v = _band === '2g' ? (s.WlanSSID || (s.AP2G || {}).Ssid || '') : (s.WlanSSID_5G || (s.AP5G || {}).Ssid || '');
         return v || DEFAULT_SSID[_band];
     }
     function _currentPass() {
@@ -177,8 +187,14 @@
         var secNum = SEC_REV[sec] != null ? SEC_REV[sec] : 3;
         var bw = parseInt((($('#w-bw') || {}).value) || '2', 10);
         if (bw !== 1 && bw !== 2 && bw !== 3) bw = 2;
+        // SSID выключенного диапазона: его имя, если оно достоверно отлично от
+        // активного; при зеркале (одно уникальное имя) — дефолт того диапазона.
+        var s = _settings || {};
+        var otherDefault = DEFAULT_SSID[band === '2g' ? '5g' : '2g'];
+        var otherStored = band === '2g' ? (s.WlanSSID_5G || (s.AP5G || {}).Ssid || '') : (s.WlanSSID || (s.AP2G || {}).Ssid || '');
+        var otherSsid = (otherStored && _allSsids(s).length > 1 && otherStored !== ssid) ? otherStored : otherDefault;
         var apOn = { ApStatus: 1, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
-        var apOff = { ApStatus: 0, Ssid: ssid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
+        var apOff = { ApStatus: 0, Ssid: otherSsid, WpaKey: pass, SecurityMode: secNum, WpaType: 1, max_numsta: 32, Bandwidth: bw };
         // Одинаковый SSID/пароль в обоих диапазонах — чтобы смена band'а сохраняла имя сети.
         var params = band === '2g'
             ? { action: 'apply', mode: '2g', AP2G: apOn, AP5G: apOff, AP2G_guest: { ApStatus: 0 }, AP5G_guest: { ApStatus: 0 } }

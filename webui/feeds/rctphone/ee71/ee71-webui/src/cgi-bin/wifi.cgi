@@ -255,12 +255,19 @@ apply)
     #     hostapd опцию не знает и падает при старте.
     #  2) core_app НЕ перезапускает hostapd, если процесс поднял не его
     #     механизм (watchdog/pid-чужак): конфиг меняется, а в эфире старый.
-    sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf 2>/dev/null
-    killall hostapd 2>/dev/null
-    sleep 1
-    hostapd -B /etc/hostapd.conf -P /var/run/hostapd.pid 2>/dev/null
-    sleep 2
-    brctl addif bridge0 wlan0 2>/dev/null
+    # sed только если строка есть (sed -i = запись на NAND, не для каждого apply)
+    grep -q ht2040_coex_disable /etc/hostapd.conf 2>/dev/null && sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf
+    # core_app ПЕРЕПИСЫВАЕТ hostapd.conf АСИНХРОННО (секунды после IPC). Немедленный
+    # перезапуск стартует hostapd на СТАРОМ конфиге (в эфире старый SSID/диапазон).
+    # Поэтому перезапуск — отложенный detached-джоб: он стартует hostapd на
+    # уже финальном конфиге. Дублирует минутный watchdog (hash-трекинг конфига).
+    nohup sh -c 'sleep 15
+grep -q ht2040_coex_disable /etc/hostapd.conf 2>/dev/null && sed -i "/ht2040_coex_disable/d" /etc/hostapd.conf
+killall hostapd 2>/dev/null
+sleep 1
+hostapd -B /etc/hostapd.conf -P /var/run/hostapd.pid 2>/dev/null
+sleep 2
+brctl addif bridge0 wlan0 2>/dev/null' >/dev/null 2>&1 &
 
     if [ "$RET" -eq 0 ]; then
         # qcmap_wifi_ctl prints this marker when it had to flip

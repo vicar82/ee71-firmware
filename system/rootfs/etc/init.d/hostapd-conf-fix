@@ -1,0 +1,11 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          hostapd-conf-fix
+# Short-Description: Remove ht2040_coex_disable from hostapd.conf (unknown to this hostapd build, kills AP start on 2.4 GHz)
+### END INIT INFO
+# core_app writes ht2040_coex_disable=1 for 2.4 GHz configs; this hostapd
+# build rejects the option and the AP never comes up. Clean at boot;
+# the cron watchdog covers runtime core_app rewrites (grep-guarded, so no
+# NAND write unless the line is actually present).
+grep -q ht2040_coex_disable /etc/hostapd.conf 2>/dev/null && sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf
+exit 0
