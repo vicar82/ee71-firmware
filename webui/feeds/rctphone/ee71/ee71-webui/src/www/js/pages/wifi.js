@@ -38,8 +38,7 @@
             if (!_settings.WlanSSID_5G && s5.Ssid) _settings.WlanSSID_5G = s5.Ssid;
             if (!_settings.WlanAPPwd_5G && s5.WpaKey) _settings.WlanAPPwd_5G = s5.WpaKey;
             if (!_settings.WlanAuthMode_5G && s5.SecurityMode != null) _settings.WlanAuthMode_5G = SEC_FWD[s5.SecurityMode] || 'WPA2-PSK';
-            // Реальный диапазон основной AP: из wifi.cgi status (conf_2g), если есть;
-            // в этой сборке status отсутствует — тогда по факту ApStatus из AP2G.
+            // Активный диапазон — из wifi.cgi status (честный conf_2g по hw_mode hostapd).
             if (_cgiStatus && 'conf_2g' in _cgiStatus) {
                 _band = _cgiStatus.conf_2g ? '2g' : '5g';
             } else {
@@ -201,7 +200,8 @@
         if (msg) { msg.textContent = 'Применение… Wi-Fi перезапустится.'; msg.className = 'text-small'; }
         API.cgiPost('wifi.cgi', params).then(function() {
             if (msg) { msg.textContent = 'Сохранено. Переподключитесь к сети.'; msg.className = 'text-small text-success'; }
-            setTimeout(_load, 9000);
+            setTimeout(_load, 9000);   // conf уже новый
+            setTimeout(_load, 22000);  // после отложенного перезапуска hostapd (~15с): маркер актуализируется
         }).catch(function(e) {
             if (msg) { msg.textContent = 'Ошибка: ' + App.errorText(e); msg.className = 'text-small text-danger'; }
         });

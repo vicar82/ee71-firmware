@@ -8,4 +8,7 @@
 # the cron watchdog covers runtime core_app rewrites (grep-guarded, so no
 # NAND write unless the line is actually present).
 grep -q ht2040_coex_disable /etc/hostapd.conf 2>/dev/null && sed -i '/ht2040_coex_disable/d' /etc/hostapd.conf
+# Первичный хэш для watchdog: без него первый же тик посчитал бы конфиг
+# «изменившимся» и перезапустил hostapd через минуту после загрузки.
+md5sum /etc/hostapd.conf 2>/dev/null | cut -d' ' -f1 > /var/volatile/.hapconf.md5 2>/dev/null
 exit 0
